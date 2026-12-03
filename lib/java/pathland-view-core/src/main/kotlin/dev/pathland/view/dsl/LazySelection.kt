@@ -2,11 +2,14 @@ package dev.pathland.view.dsl
 
 import dev.pathland.view.core.Environment
 import dev.pathland.view.core.Keys
+import dev.pathland.view.core.Roles
 import dev.pathland.view.core.View
-import dev.pathland.view.core.signal.Signals
 import dev.pathland.view.core.signal.WritableSignal
 import dev.pathland.view.engine.KeyEvent
 import dev.pathland.view.engine.PathlandNode
+
+private const val STATE_NORMAL = 0
+private const val STATE_SELECTED = 4
 
 /** The navigation shape of a lazy container using [LazySelection]. */
 internal enum class LazySelectionKind { STACK, GRID }
@@ -53,6 +56,20 @@ class LazySelection(
         return pending
     }
 
+    internal fun onContainerFocusChanged(gained: Boolean) {
+        if (gained) {
+            focusState.set(true)
+        } else if (focusState.get()) {
+            focusState.set(false)
+        }
+    }
+
+    internal fun handleContainerKey(
+        key: KeyEvent,
+        geometry: LazySelectionGeometry,
+        itemCount: Int,
+    ): Boolean = handleKey(selectedIndex.get(), key, geometry, itemCount, onKeyDown)
+
     internal fun decorate(
         index: Int,
         content: View,
@@ -61,30 +78,19 @@ class LazySelection(
     ): View = object : View {
         override fun renderNode(env: Environment): PathlandNode {
             // Reads are direct so the row's render computation (owned by its
-            // render scope) re-runs on selection/focus changes; no per-row
-            // computed signal is left rooted in the long-lived app signals.
+            // render scope) re-runs on selection changes; no per-row computed
+            // signal is left rooted in the long-lived app signals.
             val isSelected = selectedIndex.get() == index
-            val requestFocus = focusState.get() && selectedIndex.get() == index
             val tapAction = onTap
-            val keyAction = onKeyDown
             var row: View = content
-                .focusable(isSelected)
-                .focused(Signals.constant(requestFocus))
-                .onKeyDown { key -> handleKey(index, key, geometry, itemCount, keyAction) }
+                .accessibilityState(if (isSelected) STATE_SELECTED else STATE_NORMAL)
                 .onTapGesture {
                     selectedIndex.set(index)
                     focusState.set(true)
                     tapAction?.invoke(index)
                 }
-            if (isSelected) {
-                row = row.onFocusChanged { gained ->
-                    if (gained) {
-                        focusState.set(true)
-                        selectedIndex.set(index)
-                    } else if (selectedIndex.get() == index) {
-                        focusState.set(false)
-                    }
-                }
+            if (geometry.kind == LazySelectionKind.STACK) {
+                row = row.accessibilityRole(Roles.LIST_ITEM)
             }
             return row.renderNode(env)
         }

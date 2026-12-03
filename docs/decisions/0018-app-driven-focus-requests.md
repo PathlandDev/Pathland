@@ -110,5 +110,7 @@ alternatives is recorded here, not inferred from historical code.
 - List composition: [PRIMITIVES.md §Composite views](../../spec/PRIMITIVES.md#composite-views-not-primitives).
 - Lazy window: [LAYOUT.md §Virtual extent](../../spec/LAYOUT.md#virtual-extent-lazy-containers),
   [ADR-0014](0014-virtualized-lazy-stacks.md).
+- Refined by [ADR-0024](0024-lazy-selector-owns-focus.md): a lazy selector's
+  persistent container, not its roving row, is the focus target.
 - Input history: [ADR-0004](0004-binary-input-events.md).
 - Follow-up: [PathlandDev/Pathland#204](https://github.com/PathlandDev/Pathland/issues/204).

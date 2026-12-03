@@ -304,7 +304,25 @@ private class StaticListView(
             row
         }
         val stack = coreView(Components.VSTACK, rows)
-        return finishList(env, style, listRole(stack), count)
+        var container = listRole(stack)
+        if (selection != null) {
+            container = SelectionContainerView(container, selection, geometry, count)
+        }
+        return finishList(env, style, container, count)
+    }
+}
+
+/** Applies the lazy selector's container focus/key behavior to an eager list. */
+private class SelectionContainerView(
+    private val content: View,
+    private val selection: LazySelection,
+    private val geometry: LazySelectionGeometry,
+    private val itemCount: Int,
+) : View {
+    override fun renderNode(env: Environment): PathlandNode {
+        val node = content.renderNode(env)
+        applySelectionContainer(node, selection, geometry, itemCount)
+        return node
     }
 }
 

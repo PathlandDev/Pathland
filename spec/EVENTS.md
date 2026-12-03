@@ -188,7 +188,8 @@ Pointer events carry a viewport-relative point in **logical points** (`B`=x,
   keyboard navigation skips buttons and links unless this attribute is present;
   the attribute keeps the control in the tab order on every browser. Disabled
   controls remain non-focusable. Scroll containers are not tab stops
-  (`tabindex="-1"`); a roving list row is the list's single tab stop.
+  (`tabindex="-1"`); a roving lazy selector **container** is the selector's
+  single tab stop. Its option rows are not tab stops.
 - **Focus requests**: the application moves focus with `META::SET_FOCUS`
   (guest → host; see [OPCODE.md](./OPCODE.md#focus-requests)). The emitter MUST
   order the request after the target's tree/property deltas; renderers apply
@@ -209,14 +210,15 @@ Pointer events carry a viewport-relative point in **logical points** (`B`=x,
   `META::SCROLL_TO_ITEM` (see [OPCODE.md](./OPCODE.md#meta-0x04)) so the
   renderer scrolls the container to the item's virtual offset; when the target
   is outside the emitted window the engine also jumps the window to it rather
-  than materializing the rows in between. Focus follows with `SET_FOCUS` once
-  the target row is materialized.
+  than materializing the rows in between. Focus stays on the persistent selector
+  container; option rows are not focused or revealed by `SET_FOCUS`.
 - **Focus preservation**: renderers MUST preserve an existing focus target
   across structural deltas that move or re-insert it (a keyed lazy window can
-  reorder the focused row). A move is not a focus change: the renderer MUST NOT
+  reorder option rows). A move is not a focus change: the renderer MUST NOT
   report a spurious `FOCUS_CHANGED` for it, and MUST keep native focus so the
-  next key reaches the same node. An explicit `SET_FOCUS` in the same batch
-  still wins.
+  next key reaches the same node. The lazy selector container is the persistent
+  focus target; moving or unmounting its rows does not change focus. An explicit
+  `SET_FOCUS` in the same batch still wins.
 - **Default handling**: when a focused node declares `KEY_DOWN`, the renderer
   routes the key to the app and suppresses the platform's default for the
   arrow keys, `Enter`, and `Space`. `Tab` keeps native focus traversal so users

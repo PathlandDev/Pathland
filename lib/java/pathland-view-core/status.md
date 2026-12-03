@@ -86,12 +86,13 @@ build) carries no JNA.
 - **Tests**: `pathland-view-core` owns the signal/state and Kotlin DSL tests
   (which exercise the emitter end-to-end); `pathland-core` owns the
   protocol-manifest, frame-codec, and Markdown tests. `LazySelectionTest`
-  covers focus gating, tap/focus ordering, bounded pinning, keyboard
-  scroll-to-item reveal, 1D/2D navigation, concrete grid tracks, adaptive-grid
-  rejection, and the selection/pin conflict for all four lazy containers.
-  `LazyRenderLifetimeTest`/`SignalScopeTest` cover render-scoped computed/effect
-  disposal and bounded producer consumers under a long lazy scroll.
-  `ListTest` covers the composite rows, style
+  covers container-owned focus, tap/key ordering, bounded pinning, keyboard
+  scroll-to-item reveal, no row refocus/reveal while scrolling, basic
+  list/list-item/selected a11y state, 1D/2D navigation, concrete grid tracks,
+  adaptive-grid rejection, and the selection/pin conflict for all four lazy
+  containers. `LazyRenderLifetimeTest`/`SignalScopeTest` cover render-scoped
+  computed/effect disposal and bounded producer consumers under a long lazy
+  scroll. `ListTest` covers the composite rows, style
   scoping, tokenized chrome (incl. dark-mode tokens), and lazy extent overhead.
 
 ## Authoring DSL (`dev.pathland.view.dsl`)
@@ -138,24 +139,28 @@ build) carries no JNA.
   **`.focusable`/`.focused`/`.onFocusChanged`/`.onKeyDown`** (focus requests,
   canonical keys), environment binding, styles, window metadata, and navigation
   intents.
-- **Keyboard focus + lazy pinning (ADR-0018, #204 JVM/web)**: `RenderResult`
-  exposes `focusInputs`/`keyInputs`; `InputDispatcher` routes `FOCUS_CHANGED`
-  and `KEY_DOWN`; the emitter emits `META::SET_FOCUS` for `.focused(...)` after
-  the target's tree/property deltas and emits a clear when the binding becomes
-  false. `LazyVStack`/`LazyHStack` accept an explicit pinned index, honored only
-  within the current window or one window span, and an `onVisibleRange` hook for
-  app-side policy. Selection does not auto-pin an offscreen row. A keyboard
-  selection change whose target leaves the emitted window jumps the window to it
-  and emits `META::SCROLL_TO_ITEM`, so renderers reveal the row without
-  materializing the gap.
+- **Keyboard focus + lazy selector container (ADR-0018/ADR-0024, #204 JVM/web)**:
+  `RenderResult` exposes `focusInputs`/`keyInputs`; `InputDispatcher` routes
+  `FOCUS_CHANGED` and `KEY_DOWN`; the emitter emits `META::SET_FOCUS` for
+  `.focused(...)` after the target's tree/property deltas and emits a clear when
+  the binding becomes false. `LazyVStack`/`LazyHStack` accept an explicit pinned
+  index, honored only within the current window or one window span, and an
+  `onVisibleRange` hook for app-side policy. Selection does not auto-pin an
+  offscreen row. A keyboard selection change whose target leaves the emitted
+  window jumps the window to it and emits `META::SCROLL_TO_ITEM`; the lazy
+  selector container remains the focus target, so row rematerialization never
+  re-requests focus or reveals a row during ordinary scrolling.
 - **`LazySelection`**: all four lazy containers accept an app-owned
-  `selectedIndex` + `focusState`; the DSL supplies a roving tab stop,
-  tap-to-select, 1D/2D arrow + Home/End + Enter navigation, keyboard
-  `SCROLL_TO_ITEM` reveal, and `SET_FOCUS` gating. Scrolling never changes
-  `selectedIndex`; the selected row is materialized only while the emitted
-  window covers it and returns selected when scrolled back. Lazy grids map the
-  selected item to its window unit and stop at row/column edges; adaptive grid
-  tracks reject selection until a concrete track count is available.
+  `selectedIndex` + `focusState`; the **selector container** is the single
+  roving tab stop and supplies tap-to-select, 1D/2D arrow + Home/End + Enter
+  navigation, keyboard `SCROLL_TO_ITEM` reveal, and `SET_FOCUS` gating. Rows are
+  options, not tab stops; they carry `ROLE=LIST_ITEM` and `STATE=SELECTED` when
+  selected. Scrolling never changes `selectedIndex`; the selected row is
+  materialized only while the emitted window covers it and returns selected when
+  scrolled back. Lazy grids map the selected item to its window unit and stop at
+  row/column edges; adaptive grid tracks reject selection until a concrete track
+  count is available. The API is single-select; multi-select (selection set,
+  active cursor, listbox/multiselectable semantics) is deferred (ADR-0024).
 - **Render-scoped signal lifetime (ADR-0023)**: each `ViewSlot` owns a
   `SignalScope`; `Signals.computed`/`effect` register with the current render,
   and `Tracked`/`ComputedSignal` dispose on slot destruction or the next render.
@@ -198,8 +203,9 @@ build) carries no JNA.
   a latency allowance ahead, and a learned margin that grows when a report
   outruns the emitted window and relaxes on contained/final reports (ADR-0015);
   the author does not configure overscan. Selected-row materialization is
-  bounded (ADR-0022); Rust DSL focus/key parity remains a follow-up (Qt was
-  removed by ADR-0021).
+  bounded (ADR-0022); the selector container owns focus (ADR-0024). Rust DSL
+  focus/key parity remains a follow-up (Qt was removed by ADR-0021). Multi-select
+  is not implemented and is documented as deferred (ADR-0024).
 
 ## Package boundary
 
