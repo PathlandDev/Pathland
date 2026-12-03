@@ -175,6 +175,49 @@ class LazySelectionTest {
     }
 
     @Test
+    fun scrollingDoesNotPinAFarSelectionOrMaterializeTheGap() {
+        val selected = signal(0)
+        val focus = signal(true)
+        val mounted = mount(
+            LazyVStack(
+                spacing = 0f,
+                selection = LazySelection(selected, focus),
+            ) {
+                ForEach((0 until 1000).toList(), itemExtent = 20f) { _, index ->
+                    Text("$index")
+                }
+            },
+        )
+        mounted.sink.frame()
+        val range = mounted.result.visibleRanges()[mounted.result.rootId()]!!
+
+        // Establish a calm report at the top, then scroll far while the list is
+        // focused and row 0 is selected.
+        range.onVisibleRange(0, 10)
+        mounted.sink.frame()
+        Thread.sleep(2)
+        range.onVisibleRange(500, 10)
+        val far = mounted.sink.frame()
+        assertTrue(
+            texts(far).none { it == "0" },
+            "the selected row must not be pinned offscreen, texts=${texts(far)}",
+        )
+        val first = far.opcodes().firstOrNull {
+            it.category() == Categories.PARAMETER &&
+                it.command() == Commands.Parameter.SET_PROPERTY &&
+                (it.b() and 0xffff) == Properties.FIRST_ITEM_INDEX
+        }?.c()
+        assertTrue(first == null || first >= 400, "the window must not start at the selected row, first=$first")
+
+        // Returning to the top re-materializes and re-selects the same row.
+        Thread.sleep(2)
+        range.onVisibleRange(0, 10)
+        val top = mounted.sink.frame()
+        assertTrue(texts(top).contains("0"), "the selected row must return when mounted, texts=${texts(top)}")
+        assertEquals(0, selected.value, "scrolling never changes the selection")
+    }
+
+    @Test
     fun twoFarKeyboardJumpsReconcileWithoutDuplicateIds() {
         val selected = signal(0)
         val focus = signal(true)
@@ -298,14 +341,14 @@ class LazySelectionTest {
         val pinned = mount(
             LazyVGrid(
                 columns = 3,
-                selection = LazySelection(signal(94), signal(false)),
+                pin = signal(94),
             ) {
                 ForEach((0 until 100).toList(), itemExtent = 20f) { _, index ->
                     Text("$index")
                 }
             },
         )
-        assertTrue(texts(pinned.sink.frame()).contains("94"), "selected grid unit is pinned")
+        assertTrue(texts(pinned.sink.frame()).contains("94"), "an explicit near pin is honored")
     }
 
     @Test
@@ -378,6 +421,23 @@ class LazySelectionTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun aFarExplicitPinIsIgnored() {
+        val mounted = mount(
+            LazyVStack(spacing = 0f, pin = signal(950)) {
+                ForEach((0 until 1_000).toList(), itemExtent = 20f) { _, index ->
+                    Text("$index")
+                }
+            },
+        )
+        val frame = mounted.sink.frame()
+        assertTrue(texts(frame).contains("0"), "the window stays at the visible range")
+        assertTrue(
+            texts(frame).none { it == "950" },
+            "a pin beyond one window span is ignored, texts=${texts(frame)}",
+        )
     }
 
     @Test

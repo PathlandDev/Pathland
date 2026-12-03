@@ -75,14 +75,16 @@ object Signals {
     /** A lazy, memoized derived signal. */
     @JvmStatic
     fun <T> computed(fn: Supplier<T>): Signal<T> =
-        ComputedSignal(Objects.requireNonNull(fn, "computed body"), Objects::equals)
+        register(ComputedSignal(Objects.requireNonNull(fn, "computed body"), Objects::equals))
 
     /** A derived signal with a custom equality comparator. */
     @JvmStatic
     fun <T> computed(fn: Supplier<T>, equal: BiPredicate<T, T>): Signal<T> =
-        ComputedSignal(
-            Objects.requireNonNull(fn, "computed body"),
-            Objects.requireNonNull(equal, "equal"),
+        register(
+            ComputedSignal(
+                Objects.requireNonNull(fn, "computed body"),
+                Objects.requireNonNull(equal, "equal"),
+            ),
         )
 
     /** Register an effect; runs immediately, then on tracked dependency changes. */
@@ -92,12 +94,20 @@ object Signals {
     /** Register an effect with options. */
     @JvmStatic
     fun effect(fn: Runnable, options: EffectOptions): EffectRef =
-        Effect(Objects.requireNonNull(fn, "effect body"), Objects.requireNonNull(options, "options"), null)
+        register(
+            Effect(
+                Objects.requireNonNull(fn, "effect body"),
+                Objects.requireNonNull(options, "options"),
+                null,
+            ),
+        )
 
     /** A named effect. */
     @JvmStatic
     fun effect(name: String, fn: Runnable): EffectRef =
-        Effect(Objects.requireNonNull(fn, "effect body"), EffectOptions.DEFAULT, name)
+        register(
+            Effect(Objects.requireNonNull(fn, "effect body"), EffectOptions.DEFAULT, name),
+        )
 
     /** A synchronous tracked computation (emitter-internal). */
     @JvmStatic
@@ -107,7 +117,8 @@ object Signals {
         val computed = ComputedSignal(fn, Objects::equals)
         val initial = untracked(Supplier { computed.get() })
         var first = true
-        val effect = effect(Runnable {
+        // Emitter-owned: tracked lifecycle management disposes this effect.
+        val effect = Effect(Runnable {
             val value = computed.get()
             if (first) {
                 first = false
@@ -117,8 +128,18 @@ object Signals {
                 return@Runnable
             }
             onRecompute.accept(value)
-        })
-        return Tracked(initial, effect)
+        }, EffectOptions.DEFAULT, null)
+        return Tracked(initial, effect, computed)
+    }
+
+    private fun <T> register(computed: ComputedSignal<T>): ComputedSignal<T> {
+        SignalScope.current()?.own(computed)
+        return computed
+    }
+
+    private fun register(effect: Effect): Effect {
+        SignalScope.current()?.own(effect)
+        return effect
     }
 
     /**

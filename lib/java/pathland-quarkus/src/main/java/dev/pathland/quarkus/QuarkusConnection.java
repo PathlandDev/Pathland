@@ -54,9 +54,13 @@ final class QuarkusConnection implements PathlandConnection, AutoCloseable {
     static final long SEND_TIMEOUT_MILLIS = 10_000;
     /** Cadence of the WS-protocol ping frames (keep-alive + dead-client detection). */
     static final long PING_INTERVAL_MILLIS = 15_000;
+    /** Bound on queued outbound bytes; a slow/stalled client is closed, not buffered. */
+    static final long MAX_PENDING_BYTES = 2L * 1024 * 1024;
 
     private final WebSocketConnection connection;
     private final ConcurrentLinkedQueue<byte[]> pending = new ConcurrentLinkedQueue<>();
+    private final AtomicLong pendingBytes = new AtomicLong();
+    private final long maxPendingBytes;
     private final AtomicBoolean sending = new AtomicBoolean(false);
     private final AtomicBoolean failed = new AtomicBoolean(false);
     private final long sendTimeoutMillis;
@@ -72,13 +76,23 @@ final class QuarkusConnection implements PathlandConnection, AutoCloseable {
     private final ConcurrentHashMap<Long, ScheduledFuture<?>> sendTimeouts = new ConcurrentHashMap<>();
 
     QuarkusConnection(WebSocketConnection connection) {
-        this(connection, SEND_TIMEOUT_MILLIS, PING_INTERVAL_MILLIS);
+        this(connection, SEND_TIMEOUT_MILLIS, PING_INTERVAL_MILLIS, MAX_PENDING_BYTES);
     }
 
     /** Test seam: explicit timeouts (the production values are the static constants). */
     QuarkusConnection(WebSocketConnection connection, long sendTimeoutMillis, long pingIntervalMillis) {
+        this(connection, sendTimeoutMillis, pingIntervalMillis, MAX_PENDING_BYTES);
+    }
+
+    /** Test seam: explicit timeouts and outbound-buffer bound. */
+    QuarkusConnection(
+            WebSocketConnection connection,
+            long sendTimeoutMillis,
+            long pingIntervalMillis,
+            long maxPendingBytes) {
         this.connection = connection;
         this.sendTimeoutMillis = sendTimeoutMillis;
+        this.maxPendingBytes = maxPendingBytes;
         scheduler.scheduleWithFixedDelay(
                 this::sendProtocolPing, pingIntervalMillis, pingIntervalMillis, TimeUnit.MILLISECONDS);
     }
@@ -86,6 +100,12 @@ final class QuarkusConnection implements PathlandConnection, AutoCloseable {
     @Override
     public void send(byte[] bytes) {
         if (failed.get() || !connection.isOpen()) {
+            return;
+        }
+        long queued = pendingBytes.addAndGet(bytes.length);
+        if (queued > maxPendingBytes) {
+            pendingBytes.addAndGet(-bytes.length);
+            fail("outbound pending exceeded " + maxPendingBytes + " bytes");
             return;
         }
         pending.add(bytes);
@@ -106,6 +126,7 @@ final class QuarkusConnection implements PathlandConnection, AutoCloseable {
             sending.set(false);
             return;
         }
+        pendingBytes.addAndGet(-next.length);
         long token = sendToken.incrementAndGet();
         scheduleSendTimeout(token);
         connection.sendBinary(next).subscribe().with(
@@ -176,6 +197,8 @@ final class QuarkusConnection implements PathlandConnection, AutoCloseable {
             return;
         }
         LOG.warn("ws connection failed: {}", reason);
+        pending.clear();
+        pendingBytes.set(0);
         connection.close().subscribe().with(ignored -> { }, ignored -> { });
     }
 
@@ -186,5 +209,7 @@ final class QuarkusConnection implements PathlandConnection, AutoCloseable {
         // a normal client disconnect is not a failure).
         scheduler.shutdownNow();
         failed.set(true);
+        pending.clear();
+        pendingBytes.set(0);
     }
 }

@@ -81,7 +81,9 @@ It owns the app-driven music player and the small sponsored-proxy ad app.
   **Keyboard library navigation (ADR-0018)** — the library uses the shared
   `LazySelection` component: one roving `FOCUS` tab stop on the service's
   ephemeral `focusedIndex`; ↑/↓/Home/End move it, Enter/tap play, Space toggles
-  playback. Scrolling never changes the selection; a keyboard selection change
+  playback. Scrolling never changes the selection; the selected row is
+  materialized only while the emitted window covers it (it unmounts offscreen and
+  returns selected), so scrolling never materializes the gap. A keyboard selection change
   reveals the selected row (the engine scrolls the lazy window to it and the
   row receives focus); tapping a row selects and focuses it synchronously before
   playback. Loaded and skeleton rows share the component's

@@ -12,6 +12,10 @@ capability and pulls in `quarkus-kotlin`.
 
 ## Implemented
 
+- **Outbound backpressure**: `QuarkusConnection` serializes sends and caps queued
+  outbound bytes (2 MiB). Overflow closes the connection and clears the queue; the
+  client reconnects + `META::RESYNC` instead of the server buffering an unbounded
+  stream from a slow/stalled client (`QuarkusConnectionTest.pendingBufferOverflow...`).
 - **Security defaults (issue #63)**: the deployment module contributes
   overridable runtime defaults via `RunTimeConfigurationDefaultBuildItem`:
   `quarkus.http.cors.enabled=true` (no origins → same-origin, which covers

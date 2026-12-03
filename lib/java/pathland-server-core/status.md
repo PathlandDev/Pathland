@@ -117,7 +117,11 @@ dependency — framework glue lives in the starters.
   rebasing, a 100-frame burst collapsing to one send, incrementing sequences, and a
   blocking sender not holding the lock.
 - **`PathlandConnection`** — the transport seam (`send(byte[])`/`isOpen()`); each starter
-  adapts its WebSocket type to it.
+  adapts its WebSocket type to it. The Quarkus adapter bounds queued outbound bytes
+  (2 MiB): overflow closes the connection and clears the queue instead of buffering a
+  slow/stalled client; the DOM client reconnects with backoff and requests
+  `META::RESYNC`. Normal scrolling after the bounded lazy-window change does not
+  approach the cap.
 - **Observability seam** — `PathlandTelemetry` (default `NOOP`): the runtime emits
   session open/close, inbound event batches, inbound drops (oversize/rate), flushed
   batches (frames/opcodes/bytes + merge-encode time), SSR render latency, resync

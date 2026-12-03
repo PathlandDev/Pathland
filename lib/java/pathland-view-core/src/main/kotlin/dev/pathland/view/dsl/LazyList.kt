@@ -236,7 +236,7 @@ internal class LazyStackView(
 ) : View {
     init {
         require(selection == null || pin == null) {
-            "LazySelection owns the focused-item pin; do not pass pin and selection together"
+            "pin and selection are mutually exclusive; do not pass both"
         }
     }
 
@@ -347,15 +347,19 @@ internal class LazyStackView(
         // Union the selected/pinned item into the emitted window without changing
         // the visible-range window.
         val geometry = LazySelectionGeometry(LazySelectionKind.STACK, vertical, 1)
-        val pinned = if (selection != null) {
-            selection.pinUnit(selection.selectedIndex.get(), count, geometry)
-        } else {
-            pin?.get()
-        }
-        if (count > 0 && pinned != null) {
+        // Selection never auto-pins: the selected row is materialized only while
+        // the window covers it, so scrolling cannot emit an O(gap) prefix. An
+        // explicit app pin is honored only within one window span of the window.
+        val pinned = pin?.get()
+        if (count > 0 && pinned != null && end >= first) {
             val index = pinned.coerceIn(0, count - 1)
-            if (index < first) first = index
-            if (index > end) end = index
+            val span = (end - first + 1).coerceAtLeast(1)
+            val min = (first - span).coerceAtLeast(0)
+            val max = (end + span).coerceAtMost(count - 1)
+            if (index in min..max) {
+                if (index < first) first = index
+                if (index > end) end = index
+            }
         }
         if (count > 0 && end >= first) tracker.noteEmitted(first..end)
         revealCommand?.let { node.scrollToItem = it; revealCommand = null }
@@ -499,7 +503,7 @@ internal class LazyGridWindowView(
 ) : View {
     init {
         require(selection == null || pin == null) {
-            "LazySelection owns the focused-item pin; do not pass pin and selection together"
+            "pin and selection are mutually exclusive; do not pass both"
         }
     }
 
@@ -601,17 +605,20 @@ internal class LazyGridWindowView(
         }
 
         val geometry = LazySelectionGeometry(LazySelectionKind.GRID, vertical, tracks)
-        val pinnedUnit = if (selection != null) {
-            selection.pinUnit(selection.selectedIndex.get(), itemCount, geometry)
-        } else {
-            pin?.get()?.let { index ->
-                if (itemCount <= 0) null else index.coerceIn(0, itemCount - 1) / tracks
-            }
+        // As for stacks: selection does not auto-pin; an explicit app pin is
+        // bounded to one window span.
+        val pinnedUnit = pin?.get()?.let { index ->
+            if (itemCount <= 0) null else index.coerceIn(0, itemCount - 1) / tracks
         }
-        if (unitCount > 0 && pinnedUnit != null) {
+        if (unitCount > 0 && pinnedUnit != null && end >= first) {
             val unit = pinnedUnit.coerceIn(0, unitCount - 1)
-            if (unit < first) first = unit
-            if (unit > end) end = unit
+            val span = (end - first + 1).coerceAtLeast(1)
+            val min = (first - span).coerceAtLeast(0)
+            val max = (end + span).coerceAtMost(unitCount - 1)
+            if (unit in min..max) {
+                if (unit < first) first = unit
+                if (unit > end) end = unit
+            }
         }
         if (unitCount > 0 && end >= first) tracker.noteEmitted(first..end)
         revealCommand?.let { node.scrollToItem = it; revealCommand = null }

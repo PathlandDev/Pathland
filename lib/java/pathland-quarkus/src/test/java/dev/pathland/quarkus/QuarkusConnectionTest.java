@@ -50,6 +50,28 @@ class QuarkusConnectionTest {
     }
 
     @Test
+    void pendingBufferOverflowClosesTheConnection() throws Exception {
+        FakeWebSocketConnection fake = new FakeWebSocketConnection();
+        fake.binaryResult = Uni.createFrom().nothing(); // first send stays in flight
+
+        QuarkusConnection conn = new QuarkusConnection(
+                fake, /*sendTimeout*/ 60_000, /*pingInterval*/ 60_000, /*maxPending*/ 100);
+        conn.send(new byte[40]); // in flight — not counted as queued
+        conn.send(new byte[80]); // queued (80 <= 100)
+        conn.send(new byte[80]); // overflow — close instead of buffering
+
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+        while (!fake.closed && System.nanoTime() < deadline) {
+            Thread.sleep(10);
+        }
+        conn.close();
+
+        assertTrue(fake.closed, "an unbounded slow client is closed");
+        assertFalse(conn.isOpen(), "the overflowed connection is not open");
+        assertEquals(1, fake.sendBinaryCount.get(), "only the in-flight send was attempted");
+    }
+
+    @Test
     void completedSendDrainsTheNextQueuedBatch() throws Exception {
         FakeWebSocketConnection fake = new FakeWebSocketConnection();
         CountDownLatch twoSent = new CountDownLatch(2);
