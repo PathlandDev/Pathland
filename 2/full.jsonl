@@ -18,19 +18,19 @@
       "deletions": 0,
       "files": 0
     },
-    "cost": 2.117809842,
+    "cost": 2.135042436,
     "tokens": {
-      "input": 8599315,
-      "output": 156521,
-      "reasoning": 337949,
+      "input": 8604634,
+      "output": 157983,
+      "reasoning": 340220,
       "cache": {
-        "read": 177076864,
+        "read": 181808512,
         "write": 0
       }
     },
     "time": {
       "created": 1796223601490,
-      "updated": 1796289363101
+      "updated": 1796289432076
     }
   },
   "messages": [
@@ -107978,6 +107978,13 @@
               "status": "modified"
             },
             {
+              "file": "lib/java/pathland-desktop-demo/status.md",
+              "patch": "Index: lib/java/pathland-desktop-demo/status.md\n===================================================================\n--- lib/java/pathland-desktop-demo/status.md\t\n+++ lib/java/pathland-desktop-demo/status.md\t\n@@ -1,62 +1,65 @@\n # pathland-desktop-demo — implementation status\n \n **Last updated:** November 5, 2026\n \n Runs the shared Kotlin `MusicPlayerView` (`dev.pathland.demo.music` from\n `pathland-demo-views-kotlin`) under the **native GTK4 renderer**\n (`libpathland_gtk`, `dev.pathland.demo.gtk.GtkHost`) — the cross-language,\n shared-renderer story. Protocol contract: `spec/`.\n \n ## How it works\n \n - The Kotlin DSL mounts the view through its fine-grained `Emitter` into a\n   `libpathland_core` shared ring (`RingOpcodeSink` from `pathland-native-core`,\n   **zero-copy**).\n - The in-process renderer pumps the same ring in place\n   (`pathland_gtk_run_ring`); no\n   `pathland-view-native` host is involved.\n - Native inputs round-trip as `EVENT` opcodes that the host drains\n   (`pathland_core_drain_events`) and dispatches into the app's bindings via the\n   shared `InputDispatcher` (taps, text/value/date inputs, **media events**,\n   router back).\n - State/theme/platform seeding mirrors the server session: `PersistentState`\n   over an `InMemoryStateStore`, `DemoTheme.adaptive()` as the emitter theme.\n - **App-driven media**: the renderer plays the demo's tracks and reports\n   `MEDIA_*` events back through the ring. The app's web-style\n   `/_pathland/assets/...` paths resolve against a local asset root: the demo\n   extracts its audio + covers from the shared `pathland-demo-views-kotlin` jar\n   at startup (`DemoAssets.extractToTemp`) and calls the renderer's\n   `set_asset_root`.\n \n ## Implemented\n \n - **`GtkRendererNative`** — JNA binding to `libpathland_gtk`\n   (`pathland_gtk_run_ring` + `pathland_gtk_set_asset_root`); library resolved\n   from `pathland.gtk.lib` or `java.library.path`.\n - **`RingEventReader`** (shared, `dev.pathland.demo.desktop`) — decodes raw ring\n   `EVENT` opcodes into `dev.pathland.core.transport.Event`, resolving\n   `TEXT_CHANGED`/`NAVIGATE` strings from the shared host → guest event arena\n   (header `0x40`), plus `MEDIA_*` and `FIT_CHANGED` (routed to the emitter's fit\n   sink, so the `ViewThatFits` slot swaps to its wide candidate).\n - **`GtkHost`** (`main`) — Java host; mounts the Apple Music-style player,\n   extracts the demo assets, runs GTK (1180×800), drains and dispatches events.\n - The `Emitter` sets `BINDING_ID` on bound controls for `RingOpcodeSink`s (the\n   GTK renderer gates `TEXT_CHANGED`/`VALUE_CHANGED` on it).\n+- GTK keyboard focus (`META::SET_FOCUS`, `FOCUS_CHANGED`, per-node `KEY_DOWN`/\n+  `KEY_UP`) and the lazy `SCROLL_TO_ITEM` reveal are wired through the shared\n+  ring; the focused row is focusable and the renderer scrolls it into view.\n \n ## Not implemented / gaps\n \n - **GTK playback requires GStreamer** with the mp3 decoding plugins installed;\n   without it the app runs but the pipeline errors on play.\n - The GTK renderer's `attach_control_events` covers `TOGGLE`/`SLIDER`/\n   `TEXT_FIELD`/`PICKER` only: `DATE_PICKER`, `STEPPER`, `COLOR_PICKER`, and\n   `TEXT_EDITOR` render but do not (yet) emit events under GTK.\n - macOS requires `-XstartOnFirstThread` for the GTK host.\n - No automated GUI test (headless renderer tests live in the Rust crates).\n - `RingEventReader` decodes `VISIBLE_RANGE` (0x15); GTK lazy-stack windowing is\n   wired.\n \n ## Verified by\n \n `mvn test -pl pathland-desktop-demo` — `RingEventReaderTest` (headless, no GTK;\n pointer/value/date/text/navigate/media/fit decoding and bounds behaviour).\n Manual: `scripts/run-java-gtk-demo.sh`.\n",
+              "additions": 3,
+              "deletions": 0,
+              "status": "modified"
+            },
+            {
               "file": "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt",
               "patch": "Index: lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt\n===================================================================\n--- lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt\t\n+++ lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt\t\n@@ -1,761 +1,766 @@\n package dev.pathland.view.dsl\n \n import dev.pathland.core.protocol.Commands\n import dev.pathland.core.protocol.Components\n import dev.pathland.core.protocol.Properties\n import dev.pathland.view.core.Environment\n import dev.pathland.view.core.Platform\n import dev.pathland.view.core.View\n import dev.pathland.view.core.Viewport\n import dev.pathland.view.core.signal.Signal\n import dev.pathland.view.core.signal.Signals\n import dev.pathland.view.core.signal.WritableSignal\n import dev.pathland.view.data.PagedDataSource\n import dev.pathland.view.engine.Emitter\n import dev.pathland.view.engine.PathlandNode\n import dev.pathland.view.engine.VisibleRangeInput\n import kotlin.math.abs\n import kotlin.math.ceil\n \n private const val MIN_BASE_OVERSCAN = 6\n private const val MAX_PREFETCH_FLOOR = 64\n private const val MAX_PREFETCH_VIEWPORTS = 3\n private const val BASE_VIEWPORT_FRACTION = 0.5\n private const val LEARNED_STEP_FRACTION = 0.5\n private const val LATENCY_BUDGET_MS = 150.0\n private const val DEFAULT_WINDOW = 20\n \n /** The base margin kept on both sides of the viewport, in rows. */\n private fun baseMargin(visibleCount: Int): Int =\n     maxOf(MIN_BASE_OVERSCAN, ceil(visibleCount * BASE_VIEWPORT_FRACTION).toInt())\n \n /** The largest margin (per side) the engine will emit for one report. */\n private fun marginCap(visibleCount: Int): Int =\n     maxOf(MAX_PREFETCH_VIEWPORTS * visibleCount, MAX_PREFETCH_FLOOR)\n \n /** How far the learned margin may grow from one undershooting report. */\n private fun learnedStep(visibleCount: Int): Int =\n     maxOf(1, ceil(visibleCount * LEARNED_STEP_FRACTION).toInt())\n \n /**\n  * Derives the lazy window from the renderer's visible-range reports. The engine\n  * keeps a base margin plus a bounded, directional prefetch from the observed\n  * report velocity, and learns from reports that outrun the previously emitted\n  * window so rows arrive before they enter the viewport\n  * (spec/LAYOUT.md §Virtual extent, ADR-0015).\n  */\n private class LazyWindowTracker {\n     private var lastVisible: IntRange? = null\n     private var lastVisibleAt = 0L\n     private var lastEmitted: IntRange? = null\n     private var learnedMargin = 0\n \n     /** Record the window the engine actually emitted this frame. */\n     fun noteEmitted(range: IntRange) {\n         if (!range.isEmpty()) lastEmitted = range\n     }\n \n     fun window(firstVisible: Int, visibleCount: Int, total: Int): IntRange {\n         if (total <= 0 || visibleCount <= 0) {\n             lastVisible = null\n             lastEmitted = null\n             learnedMargin = 0\n             return IntRange.EMPTY\n         }\n         val now = System.nanoTime()\n         val previous = lastVisible\n         val delta = if (previous == null) 0 else firstVisible - previous.first\n         val elapsedMs = if (previous == null) {\n             0.0\n         } else {\n             ((now - lastVisibleAt) / 1_000_000.0).coerceAtLeast(0.1)\n         }\n         lastVisible = firstVisible until (firstVisible + visibleCount)\n         lastVisibleAt = now\n \n         // Feedback: if the report outran the window we emitted last time, grow\n         // the learned margin; otherwise relax it so idle lists stay compact.\n         val cap = marginCap(visibleCount)\n         lastEmitted?.let { emitted ->\n             val undershoot = maxOf(\n                 0,\n                 emitted.first - firstVisible,\n                 (firstVisible + visibleCount - 1) - emitted.last,\n             )\n             learnedMargin = if (undershoot > 0) {\n                 minOf(cap, learnedMargin + minOf(undershoot, learnedStep(visibleCount)))\n             } else {\n                 maxOf(0, learnedMargin - 1)\n             }\n         }\n         val margin = minOf(baseMargin(visibleCount) + learnedMargin, cap)\n         val velocity = if (previous == null || delta == 0) 0.0 else abs(delta) / elapsedMs\n         val velocityExtra = if (previous == null || delta == 0) {\n             0\n         } else {\n             ceil(velocity * LATENCY_BUDGET_MS).toInt()\n         }\n         // Cover the next report interval (the last delta) as well as the\n         // estimated transport latency, bounded by the per-report cap.\n         val travelExtra = if (previous == null || delta == 0) {\n             0\n         } else {\n             minOf(abs(delta) + velocityExtra, cap)\n         }\n         val start = (firstVisible - margin - if (delta < 0) travelExtra else 0)\n             .coerceAtLeast(0)\n         val end = (firstVisible + visibleCount - 1 + margin +\n             if (delta > 0) travelExtra else 0).coerceAtMost(total - 1)\n         return if (end >= start) start..end else IntRange.EMPTY\n     }\n }\n \n /**\n  * A `ForEach` used as a lazy-stack data source. Outside a lazy stack it renders\n  * eagerly; in a regular stack its rows are expanded as direct children. Inside\n  * a lazy stack the engine materializes only the visible window\n  * (spec/DSL.md §Virtualized lists).\n  */\n internal open class ForEachView<T>(\n     private val itemsSignal: Signal<List<T>>,\n     private val keyOf: ((T) -> Any)?,\n     internal val itemExtent: Float?,\n     internal val itemExtents: List<Float>?,\n     private val content: PathlandScope.(T, Int) -> Unit,\n ) : View {\n \n     /** Render eager rows directly into a stack parent rather than adding a wrapper stack. */\n     internal fun renderRows(env: Environment): List<PathlandNode> {\n         val list = itemsSignal.get()\n         return list.mapIndexed { index, item ->\n             rowView { content(item, index) }.render(rowEnvironment(env, index))\n         }\n     }\n \n     open fun count(): Int = itemsSignal.get().size\n \n     open fun row(index: Int): View {\n         val list = itemsSignal.get()\n         return rowView { content(list[index], index) }\n     }\n \n     open fun key(index: Int): Any {\n         val list = itemsSignal.get()\n         return keyOf?.invoke(list[index]) ?: index\n     }\n \n     /** Ask the data source to load the absolute item range `[first, last]`. */\n     open fun prefetch(first: Int, last: Int) = Unit\n \n     /**\n      * The environment a row renders in: its own persisted-state scope, keyed by\n      * the `ForEach` item key (or absolute index), so row-local `state(...)` is\n      * independent per row and survives window eviction.\n      */\n     fun rowEnvironment(env: Environment, index: Int): Environment {\n         val session = env.state() ?: return env\n         return Environment(session.scopedTo(\"row:\" + key(index)))\n     }\n \n     override fun renderNode(env: Environment): PathlandNode {\n         val node = PathlandNode(Components.VSTACK)\n         node.children.addAll(renderRows(env))\n         return node\n     }\n }\n \n /**\n  * A `ForEach` over a [PagedDataSource]. Only the loaded rows render; unloaded\n  * rows render the app's placeholder (or a spacer) at the same extent. The lazy\n  * stack calls [prefetch] for the initial and visible windows.\n  */\n internal class PagedForEachView<T>(\n     private val source: PagedDataSource<T>,\n     private val keyOf: ((T) -> Any)?,\n     itemExtent: Float,\n     private val placeholder: (PathlandScope.(Int) -> Unit)?,\n     private val content: PathlandScope.(T, Int) -> Unit,\n ) : ForEachView<T>(\n     Signals.constant(emptyList()),\n     keyOf,\n     itemExtent,\n     null,\n     { _, _ -> },\n ) {\n \n     override fun count(): Int = source.total.get()\n \n     override fun row(index: Int): View {\n         // Subscribe to page arrivals so the lazy slot re-renders when a page loads.\n         source.version.get()\n         val item = source.row(index)\n         return if (item == null) {\n             rowView {\n                 if (placeholder != null) {\n                     placeholder.invoke(this, index)\n                 } else {\n                     Spacer()\n                 }\n             }\n         } else {\n             rowView { content(item, index) }\n         }\n     }\n \n     override fun key(index: Int): Any {\n         val item = source.row(index)\n         return if (item != null) keyOf?.invoke(item) ?: index else index\n     }\n \n     override fun prefetch(first: Int, last: Int) {\n         source.ensureLoaded(first, last)\n     }\n \n     override fun renderNode(env: Environment): PathlandNode =\n         throw IllegalStateException(\n             \"a PagedDataSource ForEach must be used inside a LazyVStack/LazyHStack/\" +\n                 \"LazyVGrid/LazyHGrid\",\n         )\n }\n \n /**\n  * A windowed `LAZY_VSTACK`/`LAZY_HSTACK`. The app supplies the data source; the\n  * engine owns the visible window and reports/consumes `VISIBLE_RANGE`\n  * (spec/LAYOUT.md §Virtual extent).\n  */\n internal class LazyStackView(\n     private val component: Int,\n     private val vertical: Boolean,\n     private val data: ForEachView<*>,\n     private val alignment: Signal<*>?,\n     private val spacingSignal: Signal<Float>?,\n     private val spacingValue: Float?,\n     private val pin: Signal<Int?>? = null,\n     private val visibleRangeListener: ((Int, Int) -> Unit)? = null,\n     private val selection: LazySelection? = null,\n ) : View {\n     init {\n         require(selection == null || pin == null) {\n             \"LazySelection owns the focused-item pin; do not pass pin and selection together\"\n         }\n     }\n \n     private var window: WritableSignal<IntRange>? = null\n     private val tracker = LazyWindowTracker()\n     /** A range reported before ITEM_COUNT was known; applied when the count arrives. */\n     private var pendingVisible: Pair<Int, Int>? = null\n     /** A keyboard reveal target not yet reported visible by the renderer. */\n     private var pendingReveal: Int? = null\n     /** The item index to re-emit as `SCROLL_TO_ITEM` until the target is visible. */\n     private var revealCommand: Int? = null\n     /** The jumped window for the pending reveal, applied until the renderer reports it. */\n     private var revealWindow: IntRange? = null\n \n     override fun renderNode(env: Environment): PathlandNode {\n         val node = PathlandNode(component)\n         when {\n             spacingSignal != null -> node.property(Properties.SPACING, spacingSignal)\n             spacingValue != null -> node.properties[Properties.SPACING] = spacingValue\n         }\n         alignment?.let { node.property(Properties.ALIGNMENT, it) }\n \n         val count = data.count()\n         val extents = data.itemExtents\n         check(extents == null || extents.size == count) {\n             \"ForEach itemExtents size ${extents?.size} does not match the item count $count\"\n         }\n         val spacing = spacingValue\n             ?: spacingSignal?.let { Signals.untracked { it.get() } }\n             ?: 0f\n \n         val emitter = Emitter.current()\n         val inheritedWindow = emitter?.currentSlotOldLazyWindow()\n         val windowSignal = window ?: inheritedWindow ?: Signals.signal(IntRange.EMPTY)\n         window = windowSignal\n \n         val extent = when {\n             extents != null && extents.isNotEmpty() -> extents.sum() / extents.size\n             count == 0 -> data.itemExtent ?: emitter?.currentSlotOldLazyExtent() ?: 0f\n             data.itemExtent != null -> data.itemExtent\n             emitter?.currentSlotOldLazyExtent() != null -> emitter.currentSlotOldLazyExtent()!!\n             else -> inferExtent(data, env, vertical)\n         }\n \n         var first = 0\n         var end = -1\n         if (count > 0) {\n             val pending = pendingVisible\n             val initial = if (pending != null) {\n                 Signals.untracked {\n                     windowSignal.set(tracker.window(pending.first, pending.second, count))\n                     pendingVisible = null\n                     true\n                 }\n                 windowSignal.get()\n             } else if (windowSignal.get().isEmpty()) {\n                 Signals.untracked {\n                     windowSignal.set(initialWindow(count, extent, vertical))\n                     true\n                 }\n                 windowSignal.get()\n             } else {\n                 windowSignal.get()\n             }\n             first = initial.first.coerceIn(0, count - 1)\n             end = initial.last.coerceIn(first, count - 1)\n             if (first != initial.first || end != initial.last) {\n                 Signals.untracked { windowSignal.set(first..end); true }\n             }\n         }\n         revealWindow?.let { window ->\n             if (count > 0 && window.first <= count - 1) {\n                 first = window.first.coerceIn(0, count - 1)\n                 end = window.last.coerceIn(first, count - 1)\n             }\n         }\n         // @ref spec/EVENTS.md#focus-reveal [implements] — keyboard reveal\n         // A keyboard selection outside the emitted window jumps the window to\n         // the target instead of unioning the gap; the renderer scrolls the\n         // container to the item and then focuses the materialized row. The jump\n         // is applied to this render only: writing the window signal during a\n         // render re-enters the effect and can reconcile a partially assigned\n         // component tree. The visible-range report that follows the scroll sets\n         // the window signal on the input path instead.\n         if (count > 0 && selection != null) {\n             val selected = selection.selectedIndex.get()\n             if (pendingReveal != null && pendingReveal != selected) {\n                 pendingReveal = null\n                 revealCommand = null\n                 revealWindow = null\n             }\n             selection.consumeReveal()?.let { pendingReveal = it.coerceIn(0, count - 1) }\n             val target = pendingReveal\n-            if (target != null && (target < first || target > end)) {\n-                val span = (end - first + 1).coerceAtLeast(1)\n-                first = (target - span / 2).coerceIn(0, (count - span).coerceAtLeast(0))\n-                end = (first + span - 1).coerceAtMost(count - 1)\n-                revealWindow = first..end\n+            if (target != null) {\n+                if (target < first || target > end) {\n+                    val span = (end - first + 1).coerceAtLeast(1)\n+                    first = (target - span / 2).coerceIn(0, (count - span).coerceAtLeast(0))\n+                    end = (first + span - 1).coerceAtMost(count - 1)\n+                    revealWindow = first..end\n+                }\n+                // One-shot reveal: the renderer scrolls the item to the nearest\n+                // edge; focus follows. Near targets need this too (GTK does not\n+                // auto-reveal on grab_focus).\n                 revealCommand = target\n             }\n         }\n         // @ref spec/LAYOUT.md#virtual-extent-lazy-containers [implements] — focused-row pin\n         // Union the selected/pinned item into the emitted window without changing\n         // the visible-range window.\n         val geometry = LazySelectionGeometry(LazySelectionKind.STACK, vertical, 1)\n         val pinned = if (selection != null) {\n             selection.pinUnit(selection.selectedIndex.get(), count, geometry)\n         } else {\n             pin?.get()\n         }\n         if (count > 0 && pinned != null) {\n             val index = pinned.coerceIn(0, count - 1)\n             if (index < first) first = index\n             if (index > end) end = index\n         }\n         if (count > 0 && end >= first) tracker.noteEmitted(first..end)\n-        revealCommand?.let { node.scrollToItem = it }\n+        revealCommand?.let { node.scrollToItem = it; revealCommand = null }\n \n         val firstOffset = if (extents != null) {\n             var sum = 0f\n             for (index in 0 until first) sum += extents[index]\n             sum + spacing * first\n         } else {\n             first * (extent + spacing)\n         }\n         val totalExtent = if (count == 0) {\n             0f\n         } else if (extents != null) {\n             var sum = 0f\n             for (value in extents) sum += value\n             sum + spacing * (count - 1)\n         } else {\n             count * extent + (count - 1) * spacing\n         }\n \n         // Property insertion order follows the protocol id order so the\n         // cross-language engine traces match the canonical Rust emitter.\n         node.properties[Properties.ITEM_COUNT] = count\n         node.properties[Properties.ITEM_EXTENT] = extent\n         node.properties[Properties.FIRST_ITEM_INDEX] = first\n         if (extents != null && count > 0) {\n             node.properties[Properties.ITEM_EXTENTS] =\n                 FloatArray(end - first + 1) { extents[first + it] }\n             node.properties[Properties.FIRST_ITEM_OFFSET] = firstOffset\n             node.properties[Properties.TOTAL_EXTENT] = totalExtent\n         }\n         node.properties[Properties.EVENT_LISTENERS] =\n             (node.properties[Properties.EVENT_LISTENERS] as? Int ?: 0) or\n                 Commands.Listeners.VISIBLE_RANGE\n         node.lazyWindow = windowSignal\n         node.lazyExtent = extent\n         if (count > 0 && end >= first) {\n             data.prefetch(first, end)\n         }\n         node.visibleRangeInput = VisibleRangeInput { firstVisible, visibleCount ->\n             if (data.count() <= 0) {\n                 // Keep the requested range until the source reports ITEM_COUNT;\n                 // otherwise the list would reset to the initial top window.\n                 if (visibleCount > 0) {\n                     pendingVisible = firstVisible to visibleCount\n                 }\n                 return@VisibleRangeInput\n             }\n             pendingVisible = null\n             val count = data.count()\n             val window = tracker.window(firstVisible, visibleCount, count)\n             windowSignal.set(window)\n             if (!window.isEmpty()) {\n                 data.prefetch(window.first, window.last)\n             }\n             pendingReveal?.let { target ->\n                 if (target in firstVisible until (firstVisible + visibleCount)) {\n                     pendingReveal = null\n                     revealCommand = null\n                     revealWindow = null\n                 }\n             }\n             visibleRangeListener?.invoke(firstVisible, visibleCount)\n         }\n \n         if (count == 0) {\n             // Let a paged source load the first page/count even before the\n             // window is known.\n             data.prefetch(0, DEFAULT_WINDOW - 1)\n             node.lazyKeys = emptyList()\n             node.lazyNodes = LinkedHashMap()\n             return node\n         }\n \n         val mainProperty = if (vertical) Properties.HEIGHT else Properties.WIDTH\n         val keys = ArrayList<Any>(end - first + 1)\n         val nodes = LinkedHashMap<Any, PathlandNode>()\n         for (index in first..end) {\n             val key = data.key(index)\n             keys.add(key)\n             val rowView = data.row(index)\n             val decorated = selection?.decorate(index, rowView, geometry, count) ?: rowView\n             val child = decorated.render(data.rowEnvironment(env, index))\n             val rowExtent = extents?.get(index) ?: extent\n             child.properties[mainProperty] = rowExtent\n             child.propertyBindings.remove(mainProperty)\n             node.children.add(child)\n             nodes[key] = child\n         }\n         node.lazyKeys = keys\n         node.lazyNodes = nodes\n         return node\n     }\n \n     private fun inferExtent(data: ForEachView<*>, env: Environment, vertical: Boolean): Float {\n         val probe = Signals.untracked { data.row(0).renderNode(env) }\n         val property = if (vertical) Properties.HEIGHT else Properties.WIDTH\n         val value = probe.properties[property]\n         if (value is Float && value.isFinite() && value > 0f) return value\n         val axis = if (vertical) \"height\" else \"width\"\n         throw IllegalStateException(\n             \"A virtualized Lazy${if (vertical) \"V\" else \"H\"}Stack requires each ForEach row \" +\n                 \"to declare a fixed $axis frame (e.g. .frame($axis = 44f)) \" +\n                 \"or ForEach(itemExtent = … / itemExtents = …) (spec/DSL.md §Virtualized lists)\",\n         )\n     }\n \n     private fun initialWindow(count: Int, extent: Float, vertical: Boolean): IntRange {\n         val viewport: Viewport? = Environment.value(Platform.VIEWPORT).get()\n         val size = if (vertical) viewport?.height ?: 0f else viewport?.width ?: 0f\n         val visible = if (size > 0f && extent > 0f) {\n             ceil(size / extent).toInt()\n         } else {\n             DEFAULT_WINDOW\n         }\n         val items = (visible + baseMargin(visible)).coerceIn(1, count)\n         return 0 until items\n     }\n }\n \n /**\n  * A windowed `LAZY_VGRID`/`LAZY_HGRID`. The window unit is a **row** (VGrid) or\n  * **column** (HGrid); `ITEM_COUNT` is the unit count, `ITEM_EXTENT` the row\n  * height / column width, and `FIRST_ITEM_INDEX` the first visible unit. The\n  * emitted children are the cells of those units (row-major for VGrid,\n  * column-major for HGrid).\n  */\n internal class LazyGridWindowView(\n     private val component: Int,\n     private val vertical: Boolean,\n     private val data: ForEachView<*>,\n     private val tracks: Int,\n     private val alignment: Signal<*>?,\n     private val spacingSignal: Signal<Float>?,\n     private val spacingValue: Float?,\n     private val gridTracks: String?,\n     private val pin: Signal<Int?>? = null,\n     private val visibleRangeListener: ((Int, Int) -> Unit)? = null,\n     private val selection: LazySelection? = null,\n ) : View {\n     init {\n         require(selection == null || pin == null) {\n             \"LazySelection owns the focused-item pin; do not pass pin and selection together\"\n         }\n     }\n \n     private var window: WritableSignal<IntRange>? = null\n     private val tracker = LazyWindowTracker()\n     /** A range reported before ITEM_COUNT was known; applied when the count arrives. */\n     private var pendingVisible: Pair<Int, Int>? = null\n     /** A keyboard reveal target not yet reported visible by the renderer. */\n     private var pendingReveal: Int? = null\n     /** The item index to re-emit as `SCROLL_TO_ITEM` until the target is visible. */\n     private var revealCommand: Int? = null\n     /** The jumped window for the pending reveal, applied until the renderer reports it. */\n     private var revealWindow: IntRange? = null\n \n     override fun renderNode(env: Environment): PathlandNode {\n         val node = PathlandNode(component)\n         when {\n             spacingSignal != null -> node.property(Properties.SPACING, spacingSignal)\n             spacingValue != null -> node.properties[Properties.SPACING] = spacingValue\n         }\n         alignment?.let { node.property(Properties.ALIGNMENT, it) }\n         if (vertical) {\n             node.properties[Properties.GRID_COLUMNS] = tracks.toFloat()\n         } else {\n             node.properties[Properties.GRID_ROWS] = tracks.toFloat()\n         }\n         gridTracks?.let { node.properties[Properties.GRID_TRACKS] = it }\n \n         check(data.itemExtents == null) {\n             \"variable item extents are not supported for lazy grids yet; use a uniform itemExtent\"\n         }\n         val itemCount = data.count()\n         val unitCount = if (itemCount == 0) 0 else (itemCount + tracks - 1) / tracks\n         val emitter = Emitter.current()\n         val inheritedWindow = emitter?.currentSlotOldLazyWindow()\n         val windowSignal = window ?: inheritedWindow ?: Signals.signal(IntRange.EMPTY)\n         window = windowSignal\n \n         val extent = when {\n             unitCount == 0 -> data.itemExtent ?: emitter?.currentSlotOldLazyExtent() ?: 0f\n             data.itemExtent != null -> data.itemExtent\n             emitter?.currentSlotOldLazyExtent() != null -> emitter.currentSlotOldLazyExtent()!!\n             else -> inferExtent(data, env, vertical)\n         }\n \n         var first = 0\n         var end = -1\n         if (unitCount > 0) {\n             val pending = pendingVisible\n             val initial = if (pending != null) {\n                 Signals.untracked {\n                     windowSignal.set(tracker.window(pending.first, pending.second, unitCount))\n                     pendingVisible = null\n                     true\n                 }\n                 windowSignal.get()\n             } else if (windowSignal.get().isEmpty()) {\n                 Signals.untracked {\n                     windowSignal.set(initialWindow(unitCount, extent, vertical))\n                     true\n                 }\n                 windowSignal.get()\n             } else {\n                 windowSignal.get()\n             }\n             first = initial.first.coerceIn(0, unitCount - 1)\n             end = initial.last.coerceIn(first, unitCount - 1)\n             if (first != initial.first || end != initial.last) {\n                 Signals.untracked { windowSignal.set(first..end); true }\n             }\n         }\n         revealWindow?.let { window ->\n             if (unitCount > 0 && window.first <= unitCount - 1) {\n                 first = window.first.coerceIn(0, unitCount - 1)\n                 end = window.last.coerceIn(first, unitCount - 1)\n             }\n         }\n \n         // @ref spec/EVENTS.md#focus-reveal [implements] — keyboard reveal\n         if (unitCount > 0 && selection != null) {\n             val selected = selection.selectedIndex.get()\n             if (pendingReveal != null && pendingReveal != selected) {\n                 pendingReveal = null\n                 revealCommand = null\n                 revealWindow = null\n             }\n             selection.consumeReveal()?.let { pendingReveal = it.coerceIn(0, itemCount - 1) }\n             val target = pendingReveal\n             if (target != null) {\n                 val unit = target / tracks\n                 if (unit < first || unit > end) {\n                     val span = (end - first + 1).coerceAtLeast(1)\n                     first = (unit - span / 2).coerceIn(0, (unitCount - span).coerceAtLeast(0))\n                     end = (first + span - 1).coerceAtMost(unitCount - 1)\n                     revealWindow = first..end\n-                    revealCommand = target\n                 }\n+                revealCommand = target\n             }\n         }\n \n         val geometry = LazySelectionGeometry(LazySelectionKind.GRID, vertical, tracks)\n         val pinnedUnit = if (selection != null) {\n             selection.pinUnit(selection.selectedIndex.get(), itemCount, geometry)\n         } else {\n             pin?.get()?.let { index ->\n                 if (itemCount <= 0) null else index.coerceIn(0, itemCount - 1) / tracks\n             }\n         }\n         if (unitCount > 0 && pinnedUnit != null) {\n             val unit = pinnedUnit.coerceIn(0, unitCount - 1)\n             if (unit < first) first = unit\n             if (unit > end) end = unit\n         }\n         if (unitCount > 0 && end >= first) tracker.noteEmitted(first..end)\n-        revealCommand?.let { node.scrollToItem = it }\n+        revealCommand?.let { node.scrollToItem = it; revealCommand = null }\n \n         node.properties[Properties.ITEM_COUNT] = unitCount\n         node.properties[Properties.ITEM_EXTENT] = extent\n         node.properties[Properties.FIRST_ITEM_INDEX] = first\n         node.properties[Properties.EVENT_LISTENERS] =\n             (node.properties[Properties.EVENT_LISTENERS] as? Int ?: 0) or\n                 Commands.Listeners.VISIBLE_RANGE\n         node.lazyWindow = windowSignal\n         node.lazyExtent = extent\n         if (unitCount > 0 && end >= first) {\n             data.prefetch(first * tracks, minOf(itemCount, (end + 1) * tracks) - 1)\n         }\n         node.visibleRangeInput = VisibleRangeInput { firstVisible, visibleCount ->\n             if (data.count() <= 0) {\n                 if (visibleCount > 0) {\n                     pendingVisible = firstVisible to visibleCount\n                 }\n                 return@VisibleRangeInput\n             }\n             pendingVisible = null\n             val window = tracker.window(firstVisible, visibleCount, unitCount)\n             windowSignal.set(window)\n             if (!window.isEmpty()) {\n                 data.prefetch(\n                     window.first * tracks,\n                     minOf(itemCount, (window.last + 1) * tracks) - 1,\n                 )\n             }\n             pendingReveal?.let { target ->\n                 val firstItem = firstVisible * tracks\n                 val lastItem = (firstVisible + visibleCount) * tracks\n                 if (target in firstItem until lastItem) {\n                     pendingReveal = null\n                     revealCommand = null\n                     revealWindow = null\n                 }\n             }\n             visibleRangeListener?.invoke(firstVisible, visibleCount)\n         }\n \n         if (unitCount == 0) {\n             data.prefetch(0, DEFAULT_WINDOW * tracks - 1)\n             node.lazyKeys = emptyList()\n             node.lazyNodes = LinkedHashMap()\n             return node\n         }\n \n         val keys = ArrayList<Any>()\n         val nodes = LinkedHashMap<Any, PathlandNode>()\n         for (unit in first..end) {\n             val start = unit * tracks\n             for (offset in 0 until tracks) {\n                 val index = start + offset\n                 if (index >= itemCount) break\n                 val key = data.key(index)\n                 keys.add(key)\n                 val rowView = data.row(index)\n                 val decorated = selection?.decorate(index, rowView, geometry, itemCount) ?: rowView\n                 val child = decorated.render(data.rowEnvironment(env, index))\n                 node.children.add(child)\n                 nodes[key] = child\n             }\n         }\n         node.lazyKeys = keys\n         node.lazyNodes = nodes\n         return node\n     }\n \n     private fun inferExtent(data: ForEachView<*>, env: Environment, vertical: Boolean): Float {\n         val probe = Signals.untracked { data.row(0).renderNode(env) }\n         val property = if (vertical) Properties.HEIGHT else Properties.WIDTH\n         val value = probe.properties[property]\n         if (value is Float && value.isFinite() && value > 0f) return value\n         val axis = if (vertical) \"height\" else \"width\"\n         throw IllegalStateException(\n             \"A virtualized Lazy${if (vertical) \"V\" else \"H\"}Grid requires each ForEach cell \" +\n                 \"to declare a fixed $axis frame (e.g. .frame($axis = 44f)) \" +\n                 \"or ForEach(itemExtent = …) (spec/DSL.md §Virtualized lists)\",\n         )\n     }\n \n     private fun initialWindow(count: Int, extent: Float, vertical: Boolean): IntRange {\n         val viewport: Viewport? = Environment.value(Platform.VIEWPORT).get()\n         val size = if (vertical) viewport?.height ?: 0f else viewport?.width ?: 0f\n         val visible = if (size > 0f && extent > 0f) {\n             ceil(size / extent).toInt()\n         } else {\n             DEFAULT_WINDOW\n         }\n         val units = (visible + baseMargin(visible)).coerceIn(1, count)\n         return 0 until units\n     }\n }\n \n internal fun lazyVStack(\n     alignment: Signal<*>?,\n     spacingSignal: Signal<Float>?,\n     spacingValue: Float?,\n     pin: Signal<Int?>? = null,\n     onVisibleRange: ((Int, Int) -> Unit)? = null,\n     selection: LazySelection? = null,\n     content: PathlandScope.() -> Unit,\n ): View {\n     val children = collectChildren(content)\n     val data = children.singleOrNull() as? ForEachView<*>\n     require(selection == null || data != null) {\n         \"LazyVStack with selection requires exactly one ForEach data source\"\n     }\n     return if (data != null) {\n         LazyStackView(Components.LAZY_VSTACK, true, data, alignment, spacingSignal, spacingValue, pin, onVisibleRange, selection)\n             .registerChild()\n     } else {\n         coreView(Components.LAZY_VSTACK, children) { node, _ ->\n             alignment?.let { node.property(Properties.ALIGNMENT, it) }\n             when {\n                 spacingSignal != null -> node.property(Properties.SPACING, spacingSignal)\n                 spacingValue != null -> node.properties[Properties.SPACING] = spacingValue\n             }\n         }.registerChild()\n     }\n }\n \n internal fun lazyHStack(\n     alignment: Signal<*>?,\n     spacingSignal: Signal<Float>?,\n     spacingValue: Float?,\n     pin: Signal<Int?>? = null,\n     onVisibleRange: ((Int, Int) -> Unit)? = null,\n     selection: LazySelection? = null,\n     content: PathlandScope.() -> Unit,\n ): View {\n     val children = collectChildren(content)\n     val data = children.singleOrNull() as? ForEachView<*>\n     require(selection == null || data != null) {\n         \"LazyHStack with selection requires exactly one ForEach data source\"\n     }\n     return if (data != null) {\n         LazyStackView(Components.LAZY_HSTACK, false, data, alignment, spacingSignal, spacingValue, pin, onVisibleRange, selection)\n             .registerChild()\n     } else {\n         coreView(Components.LAZY_HSTACK, children) { node, _ ->\n             alignment?.let { node.property(Properties.ALIGNMENT, it) }\n             when {\n                 spacingSignal != null -> node.property(Properties.SPACING, spacingSignal)\n                 spacingValue != null -> node.properties[Properties.SPACING] = spacingValue\n             }\n         }.registerChild()\n     }\n }\n",
               "additions": 13,
@@ -112649,21 +112656,24 @@
           "cwd": "/Users/michael/Development/michaelkrog/Pathland",
           "root": "/Users/michael/Development/michaelkrog/Pathland"
         },
-        "cost": 0,
+        "cost": 0.002691948,
         "tokens": {
-          "input": 0,
-          "output": 0,
-          "reasoning": 0,
+          "total": 787991,
+          "input": 830,
+          "output": 242,
+          "reasoning": 103,
           "cache": {
-            "read": 0,
-            "write": 0
+            "write": 0,
+            "read": 786816
           }
         },
         "modelID": "deepseek-v4.1-flash",
         "providerID": "opencode-go",
         "time": {
-          "created": 1796289363100
+          "created": 1796289363100,
+          "completed": 1796289384756
         },
+        "finish": "tool-calls",
         "id": "msg_23b307c9c0024nHoP20qZTX2Rz",
         "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv"
       },
@@ -112691,22 +112701,527 @@
           "tool": "bash",
           "callID": "call_cc6254f0811c4b12aaf186fe",
           "state": {
-            "metadata": {
-              "output": ""
-            },
-            "status": "running",
+            "status": "completed",
             "input": {
               "command": "git add -A && git commit -q -m \"feat(gtk): add keyboard focus, key events, and lazy scroll-to-item reveal\" -m \"- apply META::SET_FOCUS/SCROLL_TO_ITEM after the frame's tree/property sync\n- make FOCUS-listener rows focusable and report FOCUS_CHANGED\n- per-node KEY_DOWN/KEY_UP via GDK->canonical mapping + repeat synthesis\n- defer SCROLL_TO_ITEM to the next main-loop turn; force a final same-range visible-range report after a quiet period\n- emit a nearest SCROLL_TO_ITEM for every focused selection change (near targets too, needed by GTK)\" && git log --oneline -3",
               "workdir": "/Users/michael/Development/michaelkrog/Pathland",
               "timeout": 120000
             },
+            "output": "323f3d6c feat(gtk): add keyboard focus, key events, and lazy scroll-to-item reveal\n9daa908f chore(desktop): drop the Qt renderer; GTK is the sole desktop renderer\n873442dd feat(view): add lazy scroll-to-item reveal and adaptive prefetch\n",
+            "metadata": {
+              "output": "323f3d6c feat(gtk): add keyboard focus, key events, and lazy scroll-to-item reveal\n9daa908f chore(desktop): drop the Qt renderer; GTK is the sole desktop renderer\n873442dd feat(view): add lazy scroll-to-item reveal and adaptive prefetch\n",
+              "exit": 0,
+              "truncated": false
+            },
+            "title": "git add -A && git commit -q -m \"feat(gtk): add keyboard focus, key events, and lazy scroll-to-item reveal\" -m \"- apply META::SET_FOCUS/SCROLL_TO_ITEM after the frame's tree/property sync\n- make FOCUS-listener rows focusable and report FOCUS_CHANGED\n- per-node KEY_DOWN/KEY_UP via GDK->canonical mapping + repeat synthesis\n- defer SCROLL_TO_ITEM to the next main-loop turn; force a final same-range visible-range report after a quiet period\n- emit a nearest SCROLL_TO_ITEM for every focused selection change (near targets too, needed by GTK)\" && git log --oneline -3",
             "time": {
-              "start": 1796289368092
+              "start": 1796289368092,
+              "end": 1796289384595
             }
           },
           "id": "prt_23b308ac2001HcdWx6RnlnCFTq",
           "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
           "messageID": "msg_23b307c9c0024nHoP20qZTX2Rz"
+        },
+        {
+          "reason": "tool-calls",
+          "snapshot": "774547daa125aa1fc20ba5688317223ad051ddd3",
+          "type": "step-finish",
+          "tokens": {
+            "total": 787991,
+            "input": 830,
+            "output": 242,
+            "reasoning": 103,
+            "cache": {
+              "write": 0,
+              "read": 786816
+            }
+          },
+          "cost": 0.002691948,
+          "id": "prt_23b30d0ee001Mphhyo1Rc6LTgk",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b307c9c0024nHoP20qZTX2Rz"
+        }
+      ]
+    },
+    {
+      "info": {
+        "parentID": "msg_23b269e1f001QlrUx4IuZIlOGv",
+        "role": "assistant",
+        "mode": "build",
+        "agent": "build",
+        "path": {
+          "cwd": "/Users/michael/Development/michaelkrog/Pathland",
+          "root": "/Users/michael/Development/michaelkrog/Pathland"
+        },
+        "cost": 0.003090702,
+        "tokens": {
+          "total": 789161,
+          "input": 485,
+          "output": 378,
+          "reasoning": 714,
+          "cache": {
+            "write": 0,
+            "read": 787584
+          }
+        },
+        "modelID": "deepseek-v4.1-flash",
+        "providerID": "opencode-go",
+        "time": {
+          "created": 1796289384885,
+          "completed": 1796289412674
+        },
+        "finish": "tool-calls",
+        "id": "msg_23b30d1b5002pPRuY4btHXtAzy",
+        "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv"
+      },
+      "parts": [
+        {
+          "snapshot": "774547daa125aa1fc20ba5688317223ad051ddd3",
+          "type": "step-start",
+          "id": "prt_23b30dbc4001p281ydfxNsN1iq",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b30d1b5002pPRuY4btHXtAzy"
+        },
+        {
+          "type": "reasoning",
+          "text": "We have implemented C (GTK parity) for focus/keys/SCROLL_TO_ITEM/final report. Remaining from the plan:\n- ViewThatFits in GTK (not implemented).\n- Manual verification of GTK keyboard/focus/reveal.\n- Possibly macOS GTK stopgap packaging/IME/a11y caveats.\n- Adaptive prefetch/reveal final? Done.\n- Windows/Apple deferred.\n- `pathland-render-gtk` `SCROLL_AXIS`/`GRID_TRACKS` gaps (pre-existing).\n- The JVM desktop demo status maybe update.\n- The `docs/decisions/0021` status Proposed (needs acceptance).\n- The `AGENTS.md` maybe \"Complete\" says GTK; good.\n\nThe user said \"continue\"; we've made significant progress. Should we also implement ViewThatFits? It's a separate large feature listed in C. The GTK status says it's deferred due to no size-change notification; implementing it is substantial (frame clock/tick callback, fit index, FIT_CHANGED). Could be done but risky. The plan's C listed it. However, we've completed the core focus/reveal parity. We should report remaining:\n- GTK `ViewThatFits` still unimplemented.\n- Manual desktop verification.\n- macOS GTK stopgap packaging/IME/a11y caveats.\n- Apple/Windows deferred.\n- ADR-0021 Proposed.\n- `SCROLL_AXIS`/`GRID_TRACKS` gaps.\n- Maybe `DATE_PICKER`/`STEPPER`/`COLOR_PICKER`/`TEXT_EDITOR` GTK events gaps (from demo status).\n- The desktop demo status update.\n- The final same-range report done.\n- The `SCROLL_TO_ITEM` near reveal changed JVM behavior; all tests pass.\n\nWe should run the full `-P jvm-only` after the Kotlin change (we did). The Rust full tests (we did). The JVM desktop demo compile? We didn't after the Kotlin change; the `LazySelectionTest` compiles; the demo uses the API; no change to public API. Build `mvn -q -pl pathland-desktop-demo -am -DskipTests compile` maybe. The GTK demo build passes. Good.\n\nWe need to ensure the branch `feat/gtk-focus-reveal-parity` has the commit; yes. The `chore/drop-qt-gtk-desktop` branch points to the previous commit. The user may want to know. We haven't pushed.\n\nShould we update `lib/java/pathland-desktop-demo/status.md` to note keyboard focus/reveal now works? The GTK status covers the renderer; the demo status's gaps don't mention focus. Add a line in Implemented: \"GTK keyboard focus/key events and SCROLL_TO_ITEM reveal are wired through the shared ring.\" Good. Also update the demo's `not implemented` note about `DATE_PICKER`/`STEPPER`/`COLOR_PICKER`/`TEXT_EDITOR` (still gaps). Fine.\n\nAlso, the `AGENTS.md` Complete \"In progress\" now says GTK focus/keys and SCROLL_TO_ITEM implemented, ViewThatFits remains. Good.\n\nUpdate demo status.",
+          "time": {
+            "start": 1796289387461,
+            "end": 1796289393698
+          },
+          "id": "prt_23b30dbc5001A4Do4mgqxpoDPp",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b30d1b5002pPRuY4btHXtAzy"
+        },
+        {
+          "type": "tool",
+          "tool": "bash",
+          "callID": "call_6b9c0a936dec43c0b2ff25cf",
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "cd /Users/michael/Development/michaelkrog/Pathland && python3 - <<'EOF'\np='lib/java/pathland-desktop-demo/status.md'\ns=open(p).read()\nanchor='''- The `Emitter` sets `BINDING_ID` on bound controls for `RingOpcodeSink`s (the\n  GTK renderer gates `TEXT_CHANGED`/`VALUE_CHANGED` on it).'''\nnew='''- The `Emitter` sets `BINDING_ID` on bound controls for `RingOpcodeSink`s (the\n  GTK renderer gates `TEXT_CHANGED`/`VALUE_CHANGED` on it).\n- GTK keyboard focus (`META::SET_FOCUS`, `FOCUS_CHANGED`, per-node `KEY_DOWN`/\n  `KEY_UP`) and the lazy `SCROLL_TO_ITEM` reveal are wired through the shared\n  ring; the focused row is focusable and the renderer scrolls it into view.'''\nassert anchor in s\ns=s.replace(anchor,new,1)\nopen(p,'w').write(s)\nEOF\ngit add lib/java/pathland-desktop-demo/status.md && git commit -q -m \"docs(desktop): note GTK focus/key/reveal wiring\" && git log --oneline -2",
+              "workdir": "/Users/michael/Development/michaelkrog/Pathland",
+              "timeout": 120000
+            },
+            "output": "385b2e77 docs(desktop): note GTK focus/key/reveal wiring\n323f3d6c feat(gtk): add keyboard focus, key events, and lazy scroll-to-item reveal\n",
+            "metadata": {
+              "output": "385b2e77 docs(desktop): note GTK focus/key/reveal wiring\n323f3d6c feat(gtk): add keyboard focus, key events, and lazy scroll-to-item reveal\n",
+              "exit": 0,
+              "truncated": false
+            },
+            "title": "cd /Users/michael/Development/michaelkrog/Pathland && python3 - <<'EOF'\np='lib/java/pathland-desktop-demo/status.md'\ns=open(p).read()\nanchor='''- The `Emitter` sets `BINDING_ID` on bound controls for `RingOpcodeSink`s (the\n  GTK renderer gates `TEXT_CHANGED`/`VALUE_CHANGED` on it).'''\nnew='''- The `Emitter` sets `BINDING_ID` on bound controls for `RingOpcodeSink`s (the\n  GTK renderer gates `TEXT_CHANGED`/`VALUE_CHANGED` on it).\n- GTK keyboard focus (`META::SET_FOCUS`, `FOCUS_CHANGED`, per-node `KEY_DOWN`/\n  `KEY_UP`) and the lazy `SCROLL_TO_ITEM` reveal are wired through the shared\n  ring; the focused row is focusable and the renderer scrolls it into view.'''\nassert anchor in s\ns=s.replace(anchor,new,1)\nopen(p,'w').write(s)\nEOF\ngit add lib/java/pathland-desktop-demo/status.md && git commit -q -m \"docs(desktop): note GTK focus/key/reveal wiring\" && git log --oneline -2",
+            "time": {
+              "start": 1796289395931,
+              "end": 1796289412487
+            }
+          },
+          "id": "prt_23b30f424001JxKA341tUx757i",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b30d1b5002pPRuY4btHXtAzy"
+        },
+        {
+          "reason": "tool-calls",
+          "snapshot": "244574a6fee02e3f18f5224ffaf70136a0aff4b3",
+          "type": "step-finish",
+          "tokens": {
+            "total": 789161,
+            "input": 485,
+            "output": 378,
+            "reasoning": 714,
+            "cache": {
+              "write": 0,
+              "read": 787584
+            }
+          },
+          "cost": 0.003090702,
+          "id": "prt_23b313df4001lVf0T29GJslabf",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b30d1b5002pPRuY4btHXtAzy"
+        },
+        {
+          "type": "patch",
+          "hash": "774547daa125aa1fc20ba5688317223ad051ddd3",
+          "files": [
+            "/Users/michael/Development/michaelkrog/Pathland/lib/java/pathland-desktop-demo/status.md"
+          ],
+          "id": "prt_23b313e400014yZoFUs1rgAsGi",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b30d1b5002pPRuY4btHXtAzy"
+        }
+      ]
+    },
+    {
+      "info": {
+        "parentID": "msg_23b269e1f001QlrUx4IuZIlOGv",
+        "role": "assistant",
+        "mode": "build",
+        "agent": "build",
+        "path": {
+          "cwd": "/Users/michael/Development/michaelkrog/Pathland",
+          "root": "/Users/michael/Development/michaelkrog/Pathland"
+        },
+        "cost": 0.002656854,
+        "tokens": {
+          "total": 789393,
+          "input": 1249,
+          "output": 107,
+          "reasoning": 69,
+          "cache": {
+            "write": 0,
+            "read": 787968
+          }
+        },
+        "modelID": "deepseek-v4.1-flash",
+        "providerID": "opencode-go",
+        "time": {
+          "created": 1796289412801,
+          "completed": 1796289416510
+        },
+        "finish": "tool-calls",
+        "id": "msg_23b313ec1002wpWSEKgZIg70cn",
+        "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv"
+      },
+      "parts": [
+        {
+          "snapshot": "244574a6fee02e3f18f5224ffaf70136a0aff4b3",
+          "type": "step-start",
+          "id": "prt_23b314845001eWQH6761DV4RXE",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b313ec1002wpWSEKgZIg70cn"
+        },
+        {
+          "type": "reasoning",
+          "text": "Now final summary. We should mention what we did, tests, remaining (ViewThatFits, manual verify, macOS stopgap caveats, ADR-0021 acceptance, SCROLL_AXIS/GRID_TRACKS and control event gaps). Also branch/commits and uncommitted state (clean). Check git status.",
+          "time": {
+            "start": 1796289415239,
+            "end": 1796289415809
+          },
+          "id": "prt_23b3148470012hoCtSXN1G2Kmq",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b313ec1002wpWSEKgZIg70cn"
+        },
+        {
+          "type": "tool",
+          "tool": "bash",
+          "callID": "call_1296f1e098944a469d1af2be",
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git status --short; git branch --show-current; echo \"---qt left---\"; ls lib/rust/crates | grep -i qt || true; ls scripts | grep -i qt || true",
+              "workdir": "/Users/michael/Development/michaelkrog/Pathland"
+            },
+            "output": "chore/drop-qt-gtk-desktop\n---qt left---\n",
+            "metadata": {
+              "output": "chore/drop-qt-gtk-desktop\n---qt left---\n",
+              "exit": 0,
+              "truncated": false
+            },
+            "title": "git status --short; git branch --show-current; echo \"---qt left---\"; ls lib/rust/crates | grep -i qt || true; ls scripts | grep -i qt || true",
+            "time": {
+              "start": 1796289416288,
+              "end": 1796289416380
+            }
+          },
+          "id": "prt_23b314a830016ZJcmytAMCgB0e",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b313ec1002wpWSEKgZIg70cn"
+        },
+        {
+          "reason": "tool-calls",
+          "snapshot": "244574a6fee02e3f18f5224ffaf70136a0aff4b3",
+          "type": "step-finish",
+          "tokens": {
+            "total": 789393,
+            "input": 1249,
+            "output": 107,
+            "reasoning": 69,
+            "cache": {
+              "write": 0,
+              "read": 787968
+            }
+          },
+          "cost": 0.002656854,
+          "id": "prt_23b314d03001YZwd5aF3PsowhA",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b313ec1002wpWSEKgZIg70cn"
+        }
+      ]
+    },
+    {
+      "info": {
+        "parentID": "msg_23b269e1f001QlrUx4IuZIlOGv",
+        "role": "assistant",
+        "mode": "build",
+        "agent": "build",
+        "path": {
+          "cwd": "/Users/michael/Development/michaelkrog/Pathland",
+          "root": "/Users/michael/Development/michaelkrog/Pathland"
+        },
+        "cost": 0.00265881,
+        "tokens": {
+          "total": 789830,
+          "input": 299,
+          "output": 86,
+          "reasoning": 325,
+          "cache": {
+            "write": 0,
+            "read": 789120
+          }
+        },
+        "modelID": "deepseek-v4.1-flash",
+        "providerID": "opencode-go",
+        "time": {
+          "created": 1796289416547,
+          "completed": 1796289423582
+        },
+        "finish": "tool-calls",
+        "id": "msg_23b314d63002mT4iFf4YQGs9A3",
+        "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv"
+      },
+      "parts": [
+        {
+          "snapshot": "244574a6fee02e3f18f5224ffaf70136a0aff4b3",
+          "type": "step-start",
+          "id": "prt_23b315759001B6shWyn6yOLULy",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b314d63002mT4iFf4YQGs9A3"
+        },
+        {
+          "type": "reasoning",
+          "text": "Interesting: `git branch --show-current` says `chore/drop-qt-gtk-desktop`, not `feat/gtk-focus-reveal-parity`. Why? We created `feat/gtk-focus-reveal-parity` from `chore/drop-qt-gtk-desktop`; then we committed C. The current branch should be `feat/gtk-focus-reveal-parity`. But it says `chore/drop-qt-gtk-desktop`. Did the commit go to `chore/drop-qt-gtk-desktop`? Let's check branches/log. It seems after the commit, the branch is `chore/drop-qt-gtk-desktop`; perhaps the `git switch -c feat/...` failed? We saw \"Switched to a new branch 'feat/gtk-focus-reveal-parity'\". Then later we ran commands; maybe one of the `git` commands (commit) was on `chore/...`? Wait, `git log` shows commits 323f, 385b. The current branch `chore/drop-qt-gtk-desktop` now includes them. Did we accidentally switch back? We didn't. Maybe the `feat/gtk-focus-reveal-parity` branch was created, but then `git commit` on the current branch? The current branch output says `chore/drop-qt-gtk-desktop`; perhaps the branch was renamed? Let's check `git branch -vv`.",
+          "time": {
+            "start": 1796289419101,
+            "end": 1796289421368
+          },
+          "id": "prt_23b31575d001n6FFv514tIYrJq",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b314d63002mT4iFf4YQGs9A3"
+        },
+        {
+          "type": "tool",
+          "tool": "bash",
+          "callID": "call_2b0336d3e4c548c3830143b5",
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git branch -vv; echo \"---\"; git log --oneline --decorate -5",
+              "workdir": "/Users/michael/Development/michaelkrog/Pathland"
+            },
+            "output": "* chore/drop-qt-gtk-desktop              385b2e77 [origin/chore/drop-qt-gtk-desktop: ahead 2] docs(desktop): note GTK focus/key/reveal wiring\n  feat/add-demo-tracks-7-8               ecfa9adf feat(demo): add 'Across the Open Land' and 'Sixteen Bytes' tracks\n  feat/button-wrapper                    0d9b1ff7 Merge pull request #105 from PathlandDev/feat/assets-and-reserved-path\n  feat/conditional-rendering             f56dd414 feat(dsl-java): structural reactivity — Conditional.when/Case + emitter subtree reconcile\n  feat/docs-site                         7079891c fix(dsl): register navigation intent modifier wrappers\n  feat/embeddable-renderer               3f99b3d0 feat: embeddable DOM renderer — mount core + React/Vue/Angular wrappers + strangler demos\n  feat/gtk-focus-reveal-parity           9daa908f chore(desktop): drop the Qt renderer; GTK is the sole desktop renderer\n  feat/java-block-children               eff827d6 feat(java): author children as array literals\n  feat/keyboard-list-navigation          ff567397 [origin/feat/keyboard-list-navigation: gone] feat(library): add shared lazy selection and focus-aware rows\n  feat/lazy-selection-reveal             873442dd feat(view): add lazy scroll-to-item reveal and adaptive prefetch\n  feat/quarkus-dev-ui                    03d624d8 [origin/feat/quarkus-dev-ui] feat(quarkus): expose the read-only Dev UI over Dev MCP\n  feat/quarkus-native-graalvm            7884ef9d [origin/main] chore(release): v0.2.9\n  feat/ratatui-renderer                  9a3634d3 [origin/feat/ratatui-renderer: gone] tui: interactive input + controls (M2), pathland_tui_run_ring C ABI, Java pathland-tui-demo running MusicPlayerView\n  feat/service-worker-warmup             be04ecc8 feat(web): keep the per-window service worker warm\n  feat/size-that-fits-first-presentation 0c80b92f Merge pull request #143 from PathlandDev/feat/modifier-lowercase-facade\n  feat/ts-dsl                            306cf1e8 [origin/feat/ts-dsl] Adds more wotk on ts dsl\n  feature/gtk-desktop-wit                86cb05cc feat: opcode transport layer (POC Goal 3, #18)\n  fix/java-dsl-modifiers-emission        a301065e [origin/fix/java-dsl-modifiers-emission: gone] Adds alignmnt\n  fix/resync                             faf16ad0 [origin/fix/resync: gone] fix(ws): reattach the replacement root and dedupe reconnect resync\n  fix/ssr-shadow-order                   d60f5a5d fix(render-html): emit box-shadow color-first to match the hydrated DOM\n  fix/ws-reconnect-lazy-scramble         a404b4ac [origin/fix/ws-reconnect-lazy-scramble: gone] chore: add project logo\n  main                                   7884ef9d [origin/main] chore(release): v0.2.9\n  style/demo-chain-order                 744ed7b9 feat(demo): custom views use the with(Config) configurator; enforce private constructors\n---\n385b2e77 (HEAD -> chore/drop-qt-gtk-desktop) docs(desktop): note GTK focus/key/reveal wiring\n323f3d6c feat(gtk): add keyboard focus, key events, and lazy scroll-to-item reveal\n9daa908f (origin/chore/drop-qt-gtk-desktop, feat/gtk-focus-reveal-parity) chore(desktop): drop the Qt renderer; GTK is the sole desktop renderer\n873442dd (feat/lazy-selection-reveal) feat(view): add lazy scroll-to-item reveal and adaptive prefetch\n7884ef9d (origin/main, origin/HEAD, main, feat/quarkus-native-graalvm) chore(release): v0.2.9\n",
+            "metadata": {
+              "output": "* chore/drop-qt-gtk-desktop              385b2e77 [origin/chore/drop-qt-gtk-desktop: ahead 2] docs(desktop): note GTK focus/key/reveal wiring\n  feat/add-demo-tracks-7-8               ecfa9adf feat(demo): add 'Across the Open Land' and 'Sixteen Bytes' tracks\n  feat/button-wrapper                    0d9b1ff7 Merge pull request #105 from PathlandDev/feat/assets-and-reserved-path\n  feat/conditional-rendering             f56dd414 feat(dsl-java): structural reactivity — Conditional.when/Case + emitter subtree reconcile\n  feat/docs-site                         7079891c fix(dsl): register navigation intent modifier wrappers\n  feat/embeddable-renderer               3f99b3d0 feat: embeddable DOM renderer — mount core + React/Vue/Angular wrappers + strangler demos\n  feat/gtk-focus-reveal-parity           9daa908f chore(desktop): drop the Qt renderer; GTK is the sole desktop renderer\n  feat/java-block-children               eff827d6 feat(java): author children as array literals\n  feat/keyboard-list-navigation          ff567397 [origin/feat/keyboard-list-navigation: gone] feat(library): add shared lazy selection and focus-aware rows\n  feat/lazy-selection-reveal             873442dd feat(view): add lazy scroll-to-item reveal and adaptive prefetch\n  feat/quarkus-dev-ui                    03d624d8 [origin/feat/quarkus-dev-ui] feat(quarkus): expose the read-only Dev UI over Dev MCP\n  feat/quarkus-native-graalvm            7884ef9d [origin/main] chore(release): v0.2.9\n  feat/ratatui-renderer                  9a3634d3 [origin/feat/ratatui-renderer: gone] tui: interactive input + controls (M2), pathland_tui_run_ring C ABI, Java pathland-tui-demo running MusicPlayerView\n  feat/service-worker-warmup             be04ecc8 feat(web): keep the per-window service worker warm\n  feat/size-that-fits-first-presentation 0c80b92f Merge pull request #143 from PathlandDev/feat/modifier-lowercase-facade\n  feat/ts-dsl                            306cf1e8 [origin/feat/ts-dsl] Adds more wotk on ts dsl\n  feature/gtk-desktop-wit                86cb05cc feat: opcode transport layer (POC Goal 3, #18)\n  fix/java-dsl-modifiers-emission        a301065e [origin/fix/java-dsl-modifiers-emission: gone] Adds alignmnt\n  fix/resync                             faf16ad0 [origin/fix/resync: gone] fix(ws): reattach the replacement root and dedupe reconnect resync\n  fix/ssr-shadow-order                   d60f5a5d fix(render-html): emit box-shadow color-first to match the hydrated DOM\n  fix/ws-reconnect-lazy-scramble         a404b4ac [origin/fix/ws-reconnect-lazy-scramble: gone] chore: add project logo\n  main                                   7884ef9d [origin/main] chore(release): v0.2.9\n  style/demo-chain-order                 744ed7b9 feat(demo): custom views use the with(Config) configurator; enforce private constructors\n---\n385b2e77 (HEAD -> chore/drop-qt-gtk-desktop) docs(desktop): note GTK focus/key/reveal wiring\n323f3d6c feat(gtk): add keyboard focus, key events, and lazy scroll-to-item reveal\n9daa908f (origin/chore/drop-qt-gtk-desktop, feat/gtk-focus-reveal-parity) chore(desktop): drop the Qt renderer; GTK is the sole desktop renderer\n873442dd (feat/lazy-selection-reveal) feat(view): add lazy scroll-to-item reveal and adaptive prefetch\n7884ef9d (origin/main, origin/HEAD, main, feat/quarkus-native-graalvm) chore(release): v0.2.9\n",
+              "exit": 0,
+              "truncated": false
+            },
+            "title": "git branch -vv; echo \"---\"; git log --oneline --decorate -5",
+            "time": {
+              "start": 1796289423351,
+              "end": 1796289423407
+            }
+          },
+          "id": "prt_23b31603a001Gw1gdz5cVf2K2r",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b314d63002mT4iFf4YQGs9A3"
+        },
+        {
+          "reason": "tool-calls",
+          "snapshot": "244574a6fee02e3f18f5224ffaf70136a0aff4b3",
+          "type": "step-finish",
+          "tokens": {
+            "total": 789830,
+            "input": 299,
+            "output": 86,
+            "reasoning": 325,
+            "cache": {
+              "write": 0,
+              "read": 789120
+            }
+          },
+          "cost": 0.00265881,
+          "id": "prt_23b31688b001Yc078DPqJ1slRP",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b314d63002mT4iFf4YQGs9A3"
+        }
+      ]
+    },
+    {
+      "info": {
+        "parentID": "msg_23b269e1f001QlrUx4IuZIlOGv",
+        "role": "assistant",
+        "mode": "build",
+        "agent": "build",
+        "path": {
+          "cwd": "/Users/michael/Development/michaelkrog/Pathland",
+          "root": "/Users/michael/Development/michaelkrog/Pathland"
+        },
+        "cost": 0.003122628,
+        "tokens": {
+          "total": 791703,
+          "input": 1426,
+          "output": 162,
+          "reasoning": 739,
+          "cache": {
+            "write": 0,
+            "read": 789376
+          }
+        },
+        "modelID": "deepseek-v4.1-flash",
+        "providerID": "opencode-go",
+        "time": {
+          "created": 1796289423707,
+          "completed": 1796289431960
+        },
+        "finish": "tool-calls",
+        "id": "msg_23b31695b002cLr300Iz7FmKMW",
+        "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv"
+      },
+      "parts": [
+        {
+          "snapshot": "244574a6fee02e3f18f5224ffaf70136a0aff4b3",
+          "type": "step-start",
+          "id": "prt_23b317062001TXQNLdmZM1mg2b",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b31695b002cLr300Iz7FmKMW"
+        },
+        {
+          "type": "reasoning",
+          "text": "Interesting: `origin/chore/drop-qt-gtk-desktop` exists (the user or an earlier process pushed? We didn't push). The current branch is `chore/drop-qt-gtk-desktop` with commits ahead 2; `feat/gtk-focus-reveal-parity` points at 9daa (the base), not at the C commits. So the C commits went to `chore/drop-qt-gtk-desktop`, not `feat/gtk-focus-reveal-parity`. Why? Possibly a background process/hook switched branches? The branch output earlier after `git switch -c feat/gtk-focus-reveal-parity` showed that branch; then at some point a command `git switch chore/drop-qt-gtk-desktop`? We didn't explicitly. Maybe the `git commit` in a previous step happened on `chore/drop-qt-gtk-desktop` because the branch switch was undone by an external process (the environment may auto-switch?). There is `origin/chore/drop-qt-gtk-desktop`; perhaps the user pushed the Qt removal branch externally. Anyway, the commits are on `chore/drop-qt-gtk-desktop`; `feat/gtk-focus-reveal-parity` is stale at 9daa. We should move the C commits to the `feat/gtk-focus-reveal-parity` branch (fast-forward it) and perhaps reset `chore/drop-qt-gtk-desktop` to 9daa (since it's the cleanup branch; the C commits should be separate). But `origin/chore/drop-qt-gtk-desktop` exists and the branch is ahead 2; maybe the user pushed the cleanup branch and we shouldn't rewrite it. We can:\n- Fast-forward `feat/gtk-focus-reveal-parity` to current HEAD (385b): `git branch -f feat/gtk-focus-reveal-parity 385b2e77` and switch to it.\n- Reset `chore/drop-qt-gtk-desktop` back to 9daa? Since origin has 9daa (ahead 0? `origin/chore/drop-qt-gtk-desktop` at 9daa), the local branch is ahead 2 with C commits. If we reset local to origin, we'd lose the C commits on that branch but they're on `feat/...`. We want the cleanup branch to stay at 9daa (matching origin) and the C work on `feat/gtk-focus-reveal-parity`. Let's do:\n  1. `git branch -f feat/gtk-focus-reveal-parity 385b2e77`\n  2. `git switch feat/gtk-focus-reveal-parity`\n  3. `git branch -f chore/drop-qt-gtk-desktop 9daa908f` (only if safe; local is ahead of origin by 2, which are the C commits; moving it back to origin is correct; no unique commits lost because they're on the feature branch).\n- Verify log.\nThis is a branch management cleanup. Do it.\n\nWhy did the branch switch? Maybe the `git switch -c` wasn't effective due to a pre-existing branch? It said switched. Perhaps an external agent/hook. Regardless, fix.\n\nLet's do the branch move.",
+          "time": {
+            "start": 1796289425507,
+            "end": 1796289430868
+          },
+          "id": "prt_23b317063001asD2XyWQcuvQjR",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b31695b002cLr300Iz7FmKMW"
+        },
+        {
+          "type": "tool",
+          "tool": "bash",
+          "callID": "call_f03d945993d64a149d55af35",
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "cd /Users/michael/Development/michaelkrog/Pathland && git branch -f feat/gtk-focus-reveal-parity 385b2e77 && git switch feat/gtk-focus-reveal-parity && git branch -f chore/drop-qt-gtk-desktop 9daa908f && git branch -vv | grep -E \"chore/drop-qt|gtk-focus\"; git status --short",
+              "workdir": "/Users/michael/Development/michaelkrog/Pathland"
+            },
+            "output": "Switched to branch 'feat/gtk-focus-reveal-parity'\n  chore/drop-qt-gtk-desktop              9daa908f [origin/chore/drop-qt-gtk-desktop] chore(desktop): drop the Qt renderer; GTK is the sole desktop renderer\n* feat/gtk-focus-reveal-parity           385b2e77 docs(desktop): note GTK focus/key/reveal wiring\n",
+            "metadata": {
+              "output": "Switched to branch 'feat/gtk-focus-reveal-parity'\n  chore/drop-qt-gtk-desktop              9daa908f [origin/chore/drop-qt-gtk-desktop] chore(desktop): drop the Qt renderer; GTK is the sole desktop renderer\n* feat/gtk-focus-reveal-parity           385b2e77 docs(desktop): note GTK focus/key/reveal wiring\n",
+              "exit": 0,
+              "truncated": false
+            },
+            "title": "cd /Users/michael/Development/michaelkrog/Pathland && git branch -f feat/gtk-focus-reveal-parity 385b2e77 && git switch feat/gtk-focus-reveal-parity && git branch -f chore/drop-qt-gtk-desktop 9daa908f && git branch -vv | grep -E \"chore/drop-qt|gtk-focus\"; git status --short",
+            "time": {
+              "start": 1796289431703,
+              "end": 1796289431833
+            }
+          },
+          "id": "prt_23b3185570018BwUy9tr9P1QCq",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b31695b002cLr300Iz7FmKMW"
+        },
+        {
+          "reason": "tool-calls",
+          "snapshot": "244574a6fee02e3f18f5224ffaf70136a0aff4b3",
+          "type": "step-finish",
+          "tokens": {
+            "total": 791703,
+            "input": 1426,
+            "output": 162,
+            "reasoning": 739,
+            "cache": {
+              "write": 0,
+              "read": 789376
+            }
+          },
+          "cost": 0.003122628,
+          "id": "prt_23b31895b001c6z1iTBpktxeY3",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b31695b002cLr300Iz7FmKMW"
+        }
+      ]
+    },
+    {
+      "info": {
+        "parentID": "msg_23b269e1f001QlrUx4IuZIlOGv",
+        "role": "assistant",
+        "mode": "build",
+        "agent": "build",
+        "path": {
+          "cwd": "/Users/michael/Development/michaelkrog/Pathland",
+          "root": "/Users/michael/Development/michaelkrog/Pathland"
+        },
+        "cost": 0.003011652,
+        "tokens": {
+          "total": 792622,
+          "input": 1030,
+          "output": 487,
+          "reasoning": 321,
+          "cache": {
+            "write": 0,
+            "read": 790784
+          }
+        },
+        "modelID": "deepseek-v4.1-flash",
+        "providerID": "opencode-go",
+        "time": {
+          "created": 1796289432074,
+          "completed": 1796289440737
+        },
+        "finish": "stop",
+        "id": "msg_23b318a0a002sGmUuV36tQY2NN",
+        "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv"
+      },
+      "parts": [
+        {
+          "snapshot": "244574a6fee02e3f18f5224ffaf70136a0aff4b3",
+          "type": "step-start",
+          "id": "prt_23b31920a00142qBYwROaiqy8k",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b318a0a002sGmUuV36tQY2NN"
+        },
+        {
+          "type": "reasoning",
+          "text": "Good. Now final response: summarize what continued:\n- Removed Qt (committed 9daa; branch chore, pushed to origin? It says origin/chore/drop-qt-gtk-desktop exists and local matches; maybe the user pushed or a process did; don't mention push unless sure).\n- Implemented GTK parity (323f3d6c) + docs (385b2e77) on `feat/gtk-focus-reveal-parity`.\n- Note what remains: ViewThatFits, manual GTK demo verification, macOS stopgap caveats, ADR-0021 Proposed, existing GTK gaps SCROLL_AXIS/GRID_TRACKS/date/color/text-editor events.\n- Tests: full Rust, full jvm-only, GTK crate tests, demo build, reference check.\n- Note branch state: `chore/drop-qt-gtk-desktop` at 9daa (matches origin), feature branch at 385b. Uncommitted: clean.\n- Mention the JVM engine now emits nearest SCROLL_TO_ITEM for every focused selection change; the GTK renderer applies focus/keys/reveal/final report.\n- Maybe note the new tests: GDK mapping/modifiers/scroll target; JVM tests updated.\n- No push/PR.\n\nKeep concise but complete. Also mention `ViewThatFits` remains (the main GTK gap), and `SCROLL_AXIS`/`GRID_TRACKS` etc.\n\nLet's craft.",
+          "time": {
+            "start": 1796289434123,
+            "end": 1796289437106
+          },
+          "id": "prt_23b31920b001aaIrak5uYjle68",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b318a0a002sGmUuV36tQY2NN"
+        },
+        {
+          "type": "text",
+          "text": "Continued and completed the GTK parity pass.\n\n**Commits**\n- `9daa908f` — Qt renderer removed; GTK is the sole desktop renderer (Linux first-class, macOS stopgap); ADR-0021 Proposed; CI/scripts/Java demo/docs cleaned; macOS GTK CI job added.\n- `323f3d6c` — GTK keyboard focus, key events, and lazy reveal:\n  - `META::SET_FOCUS`/clear applied after sync; FOCUS-listener rows made focusable and report `FOCUS_CHANGED`.\n  - Per-node `KEY_DOWN`/`KEY_UP` via GDK→canonical key/modifier mapping, repeat synthesis; arrows/Enter/Space consume, Tab keeps native traversal.\n  - `META::SCROLL_TO_ITEM` deferred one main-loop turn, scrolls the nearest scroller; 150 ms quiet-period final same-range `VISIBLE_RANGE`.\n  - JVM engine now emits a nearest `SCROLL_TO_ITEM` for every focused selection change (near targets too), so GTK reveals without relying on native focus scrolling.\n- `385b2e77` — desktop demo status note.\n\n**Verified**\n- Full Rust workspace tests, GTK crate tests, full `-P jvm-only` JVM tests, GTK demo build, reference check.\n- Branches: `chore/drop-qt-gtk-desktop` at `9daa908f` (matches origin), `feat/gtk-focus-reveal-parity` at `385b2e77`; working tree clean. Nothing pushed.\n\n**Still remaining**\n- GTK `ViewThatFits` (the main remaining GTK gap).\n- Manual macOS/Linux GTK demo check for keyboard nav + reveal.\n- macOS GTK stopgap caveats: non-native menus/IME/accessibility, app-bundle packaging.\n- Existing GTK gaps: `SCROLL_AXIS`, `GRID_TRACKS`, and events for `DATE_PICKER`/`STEPPER`/`COLOR_PICKER`/`TEXT_EDITOR`.\n- ADR-0021 is still **Proposed**; accept when ready.\n- Apple-native and Windows renderers remain deferred.",
+          "time": {
+            "start": 1796289437107,
+            "end": 1796289440553
+          },
+          "id": "prt_23b319db3001o0r30zMsBBY2xl",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b318a0a002sGmUuV36tQY2NN"
+        },
+        {
+          "reason": "stop",
+          "snapshot": "244574a6fee02e3f18f5224ffaf70136a0aff4b3",
+          "type": "step-finish",
+          "tokens": {
+            "total": 792622,
+            "input": 1030,
+            "output": 487,
+            "reasoning": 321,
+            "cache": {
+              "write": 0,
+              "read": 790784
+            }
+          },
+          "cost": 0.003011652,
+          "id": "prt_23b31ab9b001CjfPkmVLKzxmNn",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23b318a0a002sGmUuV36tQY2NN"
         }
       ]
     }
