@@ -42,6 +42,9 @@ shared-renderer story. Protocol contract: `spec/`.
   extracts the demo assets, runs GTK (1180×800), drains and dispatches events.
 - The `Emitter` sets `BINDING_ID` on bound controls for `RingOpcodeSink`s (the
   GTK renderer gates `TEXT_CHANGED`/`VALUE_CHANGED` on it).
+- GTK keyboard focus (`META::SET_FOCUS`, `FOCUS_CHANGED`, per-node `KEY_DOWN`/
+  `KEY_UP`) and the lazy `SCROLL_TO_ITEM` reveal are wired through the shared
+  ring; the focused row is focusable and the renderer scrolls it into view.
 
 ## Not implemented / gaps
 
