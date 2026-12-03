@@ -18,19 +18,19 @@
       "deletions": 0,
       "files": 0
     },
-    "cost": 4.519738458,
+    "cost": 4.522964616,
     "tokens": {
-      "input": 21691975,
-      "output": 237046,
-      "reasoning": 490898,
+      "input": 21693088,
+      "output": 237745,
+      "reasoning": 491098,
       "cache": {
-        "read": 276391936,
+        "read": 277231872,
         "write": 0
       }
     },
     "time": {
       "created": 1796223601490,
-      "updated": 1796303386359
+      "updated": 1796303416344
     }
   },
   "messages": [
@@ -140838,21 +140838,24 @@
           "cwd": "/Users/michael/Development/michaelkrog/Pathland",
           "root": "/Users/michael/Development/michaelkrog/Pathland"
         },
-        "cost": 0,
+        "cost": 0.001177206,
         "tokens": {
-          "input": 0,
-          "output": 0,
-          "reasoning": 0,
+          "total": 280414,
+          "input": 397,
+          "output": 422,
+          "reasoning": 43,
           "cache": {
-            "read": 0,
-            "write": 0
+            "write": 0,
+            "read": 279552
           }
         },
         "modelID": "deepseek-v4.1-flash",
         "providerID": "opencode-go",
         "time": {
-          "created": 1796303386406
+          "created": 1796303386406,
+          "completed": 1796303407484
         },
+        "finish": "tool-calls",
         "id": "msg_23c0677260021fPlKLt7n21hO9",
         "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv"
       },
@@ -140880,22 +140883,225 @@
           "tool": "bash",
           "callID": "call_57f4806011e14b84a51bd6df",
           "state": {
-            "metadata": {
-              "output": ""
-            },
-            "status": "running",
+            "status": "completed",
             "input": {
               "command": "git add AGENTS.md docs/decisions/0018-app-driven-focus-requests.md docs/decisions/0022-bounded-lazy-selection-materialization.md docs/decisions/0024-lazy-selector-owns-focus.md docs/decisions/README.md lib/java/pathland-demo-views-kotlin/src/test/kotlin/dev/pathland/demo/music/MusicPlayerViewTest.kt lib/java/pathland-demo-views-kotlin/status.md lib/java/pathland-desktop-demo/status.md lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazySelection.kt lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/List.kt lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/dsl/LazySelectionTest.kt lib/java/pathland-view-core/status.md lib/rust/crates/pathland-render-gtk/status.md spec/DSL.md spec/EVENTS.md spec/LAYOUT.md spec/PRIMITIVES.md && git commit -m \"fix(view): keep lazy selector focus on the container\" -m \"Move LazySelection focus and key handling to the persistent lazy container so virtualized rows cannot re-request focus or be revealed during scrolling. Rows remain list items with selected state; tapping still selects. Document the single-select list semantics and defer multi-select (ADR-0024).\"",
               "workdir": "/Users/michael/Development/michaelkrog/Pathland",
               "timeout": 120000
             },
+            "output": "[fix/lazy-memory-retention 48892dd2] fix(view): keep lazy selector focus on the container\n 18 files changed, 360 insertions(+), 147 deletions(-)\n create mode 100644 docs/decisions/0024-lazy-selector-owns-focus.md\n",
+            "metadata": {
+              "output": "[fix/lazy-memory-retention 48892dd2] fix(view): keep lazy selector focus on the container\n 18 files changed, 360 insertions(+), 147 deletions(-)\n create mode 100644 docs/decisions/0024-lazy-selector-owns-focus.md\n",
+              "exit": 0,
+              "truncated": false
+            },
+            "title": "git add AGENTS.md docs/decisions/0018-app-driven-focus-requests.md docs/decisions/0022-bounded-lazy-selection-materialization.md docs/decisions/0024-lazy-selector-owns-focus.md docs/decisions/README.md lib/java/pathland-demo-views-kotlin/src/test/kotlin/dev/pathland/demo/music/MusicPlayerViewTest.kt lib/java/pathland-demo-views-kotlin/status.md lib/java/pathland-desktop-demo/status.md lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazySelection.kt lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/List.kt lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/dsl/LazySelectionTest.kt lib/java/pathland-view-core/status.md lib/rust/crates/pathland-render-gtk/status.md spec/DSL.md spec/EVENTS.md spec/LAYOUT.md spec/PRIMITIVES.md && git commit -m \"fix(view): keep lazy selector focus on the container\" -m \"Move LazySelection focus and key handling to the persistent lazy container so virtualized rows cannot re-request focus or be revealed during scrolling. Rows remain list items with selected state; tapping still selects. Document the single-select list semantics and defer multi-select (ADR-0024).\"",
             "time": {
-              "start": 1796303392144
+              "start": 1796303392144,
+              "end": 1796303407215
             }
           },
           "id": "prt_23c0680a8001ZmEirkPbzVLEQ0",
           "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
           "messageID": "msg_23c0677260021fPlKLt7n21hO9"
+        },
+        {
+          "reason": "tool-calls",
+          "snapshot": "4d2a93bdb3c1787bbd7ad4ea6112ef92353f451f",
+          "type": "step-finish",
+          "tokens": {
+            "total": 280414,
+            "input": 397,
+            "output": 422,
+            "reasoning": 43,
+            "cache": {
+              "write": 0,
+              "read": 279552
+            }
+          },
+          "cost": 0.001177206,
+          "id": "prt_23c06c907001vjSgPSp38BCh4u",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23c0677260021fPlKLt7n21hO9"
+        }
+      ]
+    },
+    {
+      "info": {
+        "parentID": "msg_23c03c9cf001xQKXS0jKWgWOFU",
+        "role": "assistant",
+        "mode": "build",
+        "agent": "build",
+        "path": {
+          "cwd": "/Users/michael/Development/michaelkrog/Pathland",
+          "root": "/Users/michael/Development/michaelkrog/Pathland"
+        },
+        "cost": 0.000972858,
+        "tokens": {
+          "total": 280571,
+          "input": 551,
+          "output": 78,
+          "reasoning": 6,
+          "cache": {
+            "write": 0,
+            "read": 279936
+          }
+        },
+        "modelID": "deepseek-v4.1-flash",
+        "providerID": "opencode-go",
+        "time": {
+          "created": 1796303407751,
+          "completed": 1796303410264
+        },
+        "finish": "tool-calls",
+        "id": "msg_23c06ca87002nGOezJTKoeFEhf",
+        "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv"
+      },
+      "parts": [
+        {
+          "snapshot": "4d2a93bdb3c1787bbd7ad4ea6112ef92353f451f",
+          "type": "step-start",
+          "id": "prt_23c06d1ae0013l8h6pTmttpdcz",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23c06ca87002nGOezJTKoeFEhf"
+        },
+        {
+          "type": "reasoning",
+          "text": "Need status clean, log.",
+          "time": {
+            "start": 1796303409584,
+            "end": 1796303409615
+          },
+          "id": "prt_23c06d1b00016Iwes58ypUDBzF",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23c06ca87002nGOezJTKoeFEhf"
+        },
+        {
+          "type": "tool",
+          "tool": "bash",
+          "callID": "call_78df4fa6b97e465e9fe3410c",
+          "state": {
+            "status": "completed",
+            "input": {
+              "command": "git status --short; git log -2 --oneline",
+              "workdir": "/Users/michael/Development/michaelkrog/Pathland"
+            },
+            "output": "48892dd2 fix(view): keep lazy selector focus on the container\n1318a771 fix(view): bound lazy selection and render-scoped signals\n",
+            "metadata": {
+              "output": "48892dd2 fix(view): keep lazy selector focus on the container\n1318a771 fix(view): bound lazy selection and render-scoped signals\n",
+              "exit": 0,
+              "truncated": false
+            },
+            "title": "git status --short; git log -2 --oneline",
+            "time": {
+              "start": 1796303410096,
+              "end": 1796303410147
+            }
+          },
+          "id": "prt_23c06d1d0001BTt2kyaXwa1jwr",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23c06ca87002nGOezJTKoeFEhf"
+        },
+        {
+          "reason": "tool-calls",
+          "snapshot": "4d2a93bdb3c1787bbd7ad4ea6112ef92353f451f",
+          "type": "step-finish",
+          "tokens": {
+            "total": 280571,
+            "input": 551,
+            "output": 78,
+            "reasoning": 6,
+            "cache": {
+              "write": 0,
+              "read": 279936
+            }
+          },
+          "cost": 0.000972858,
+          "id": "prt_23c06d41c001uaw6RETSFOyf66",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23c06ca87002nGOezJTKoeFEhf"
+        }
+      ]
+    },
+    {
+      "info": {
+        "parentID": "msg_23c03c9cf001xQKXS0jKWgWOFU",
+        "role": "assistant",
+        "mode": "build",
+        "agent": "build",
+        "path": {
+          "cwd": "/Users/michael/Development/michaelkrog/Pathland",
+          "root": "/Users/michael/Development/michaelkrog/Pathland"
+        },
+        "cost": 0.001076094,
+        "tokens": {
+          "total": 280963,
+          "input": 165,
+          "output": 199,
+          "reasoning": 151,
+          "cache": {
+            "write": 0,
+            "read": 280448
+          }
+        },
+        "modelID": "deepseek-v4.1-flash",
+        "providerID": "opencode-go",
+        "time": {
+          "created": 1796303410358,
+          "completed": 1796303416291
+        },
+        "finish": "stop",
+        "id": "msg_23c06d4b6002q6GY0VESwFwia6",
+        "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv"
+      },
+      "parts": [
+        {
+          "snapshot": "4d2a93bdb3c1787bbd7ad4ea6112ef92353f451f",
+          "type": "step-start",
+          "id": "prt_23c06dc70001bqcpBN7Bt62iBH",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23c06d4b6002q6GY0VESwFwia6"
+        },
+        {
+          "type": "reasoning",
+          "text": "Now final response. Mention commit, behavior, tests. Should mention not pushed/deployed. Also note multi-select deferred. Tests: view-core, demo, jvm-only, TS 331, low-heap 128m. Need be accurate: we ran `mvn -P jvm-only` 0, demo 0, TS 331, lowheap. We didn't run Rust tests; no Rust code changes. Mention no protocol changes. Maybe manual Chrome/Tesla not done; user can deploy. They will deploy perhaps. Keep concise.\n\nNeed mention a11y basic: container ROLE=LIST, rows LIST_ITEM, selected STATE. Multi-select deferred ADR-0024. Good.\n\nFinal under ~15 lines.",
+          "time": {
+            "start": 1796303412339,
+            "end": 1796303414132
+          },
+          "id": "prt_23c06dc730016qZvT18pUSPIpE",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23c06d4b6002q6GY0VESwFwia6"
+        },
+        {
+          "type": "text",
+          "text": "Committed as `48892dd2` on `fix/lazy-memory-retention`; working tree clean.\n\nWhat changed:\n- `LazySelection` focus and key handling now live on the persistent lazy container, not the row.\n- Rows are options: tap-to-select, `ROLE=LIST_ITEM`, selected `STATE=SELECTED`; container is `ROLE=LIST` and the single tab stop.\n- Scrolling no longer re-requests row focus or emits row reveals; `SCROLL_TO_ITEM` still handles keyboard navigation.\n- Added ADR-0024 and documented multi-select as deferred.\n- Added regressions for no row refocus/reveal during scroll and basic list a11y state.\n\nVerified: view-core, demo, full `mvn -P jvm-only test`, TS `331` tests, and low-heap `-Xmx128m` lazy tests pass. Not pushed or deployed yet.",
+          "time": {
+            "start": 1796303414133,
+            "end": 1796303416150
+          },
+          "id": "prt_23c06e375001W4H3Y4FeQWCEiH",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23c06d4b6002q6GY0VESwFwia6"
+        },
+        {
+          "reason": "stop",
+          "snapshot": "4d2a93bdb3c1787bbd7ad4ea6112ef92353f451f",
+          "type": "step-finish",
+          "tokens": {
+            "total": 280963,
+            "input": 165,
+            "output": 199,
+            "reasoning": 151,
+            "cache": {
+              "write": 0,
+              "read": 280448
+            }
+          },
+          "cost": 0.001076094,
+          "id": "prt_23c06eba1001t9W2H9XBlWq02x",
+          "sessionID": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+          "messageID": "msg_23c06d4b6002q6GY0VESwFwia6"
         }
       ]
     }
