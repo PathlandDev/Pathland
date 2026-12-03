@@ -1,0 +1,15 @@
+I'm researching the Pathland codebase to design a feature: fast-scroll skeleton rendering for lazy stacks/grids. I need a thorough map of the current implementation. Please investigate and report, with precise file paths and line numbers:
+
+1. Specs: spec/PRIMITIVES.md, spec/ENGINE.md, spec/OPCODE.md, and any spec about lazy stacks/grids, data sources (ADR-0016), scrolling (spec maybe SCROLLVIEW), placeholders. Summarize what the contract currently says about lazy stacks (LAZY_VSTACK 0x1B, LAZY_HSTACK 0x1C, LAZY_VGRID 0x15, LAZY_HGRID 0x16), placeholder nodes, scroll/prefetch.
+
+2. Rust implementation: in lib/rust/crates/pathland-engine (and view/core), find the lazy stack/grid types, AsyncDataSource/PagedDataSource, placeholder rendering, prefetch/window-driven logic, scroll event handling (SCROLLVIEW offset / scroll events). Show key structs/functions with file:line.
+
+3. JVM implementation: in lib/java/pathland-view-core, find the Kotlin DSL lazy stacks/grids, ForEach(source), AsyncDataSource/PagedDataSource, placeholders, prefetch, scroll handling. Show key classes/functions with file:line.
+
+4. How scroll events flow today (raw input events -> app -> data source -> emission). Is there any velocity/timing signal available? Any existing coalescing/batching?
+
+5. Any existing skeleton/placeholder or "render placeholder while loading" mechanism.
+
+6. Tests and status.md coverage for lazy stacks/data sources in both Rust and JVM.
+
+Do NOT modify anything. Read-only. Be thorough. Return a structured report with exact references.
