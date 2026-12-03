@@ -1,0 +1,40 @@
+{
+  "cli_version": "0.9.0",
+  "checkpoint_id": "01M8XGQ2TN8140BPAY6MZ0Z04B",
+  "session_id": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-03T08:35:54.041825Z",
+  "branch": "chore/drop-qt-gtk-desktop",
+  "checkpoints_count": 22,
+  "files_touched": [
+    "docs/decisions/0021-single-desktop-renderer-gtk.md"
+  ],
+  "agent": "OpenCode",
+  "model": "deepseek-v4.1-flash",
+  "turn_id": "7cc9ac577e2c",
+  "checkpoint_transcript_start": 406,
+  "transcript_lines_at_start": 406,
+  "compact_transcript_start": 406,
+  "token_usage": {
+    "input_tokens": 2114021,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 19581952,
+    "output_tokens": 12419,
+    "api_call_count": 33
+  },
+  "session_metrics": {
+    "turn_count": 22
+  },
+  "initial_attribution": {
+    "calculated_at": "2026-12-03T08:35:53.492438Z",
+    "agent_lines": 0,
+    "agent_removed": 0,
+    "human_added": 0,
+    "human_modified": 0,
+    "human_removed": 0,
+    "total_committed": 0,
+    "total_lines_changed": 1566,
+    "agent_percentage": 0,
+    "metric_version": 2
+  }
+}
