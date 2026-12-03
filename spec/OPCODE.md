@@ -521,7 +521,6 @@ maps it onto its own chrome** — the browser mapping is only one of them:
 | HTML / SSR | `<title>` | `<meta name="description">` | `<html lang>` |
 | DOM client | `document.title` | meta description | `<html lang>` |
 | GTK4 | window/headerbar title | accessible description | — |
-| Qt | window title | — | — |
 
 | Field | Value | `B` encoding | Notes |
 |-------|-------|--------------|-------|

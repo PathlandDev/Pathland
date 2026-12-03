@@ -18,7 +18,7 @@ server runtime and GraalVM native-image build never carries JNA.
 
 ## Consumers
 
-- `pathland-desktop-demo` (GTK and Qt hosts) — the only in-repo consumer.
+- `pathland-desktop-demo` (GTK host) — the only in-repo consumer.
 - External native hosts that drive `libpathland_core` directly.
 
 ## Not implemented / gaps

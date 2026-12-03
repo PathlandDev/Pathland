@@ -75,8 +75,8 @@ reveal, `spec/DSL.md` §Virtualized lists, and `spec/LAYOUT.md` §Virtual extent
 ## Consequences
 
 - One new META command (`0x0A`) and manifest/JVM/Rust/TS constants.
-- JVM engine + DOM client implement reveal first; GTK/Qt parity remains part of
-  the existing focus/SET_FOCUS follow-up.
+- JVM engine + DOM client implement reveal first; GTK parity remains part of the
+  existing focus/SET_FOCUS follow-up (Qt was removed by ADR-0021).
 - The unfocused-browsing case still pins a far selection (app-bounded), which
   can emit an O(gap) window; this decision only removes the gap for a keyboard
   reveal.

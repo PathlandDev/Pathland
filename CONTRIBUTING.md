@@ -27,7 +27,7 @@ Found a vulnerability? **Do not open a public issue** — report it privately pe
   `dev.pathland.view.dsl`), `pathland-demo-views-kotlin` (the
   Kotlin music player, ad app, shared theme and assets), `pathland-render-html`,
   `pathland-server-core` (runtime + telemetry + Redis + shared WS test harness),
-  the `pathland-quarkus` extension, the desktop (GTK/Qt) and Quarkus/Spring
+  the `pathland-quarkus` extension, the desktop (GTK) and Quarkus/Spring
   demos, and the TypeScript DOM renderer (`lib/typescript`).
 - `spec/` — the protocol contract: `OPCODE.md` (primary), `PRIMITIVES.md`,
   `MODIFIERS.md`, `EVENTS.md`, `CONFORMANCE.md` (golden vectors), `ENGINE.md`
@@ -41,7 +41,10 @@ Implementation status per project lives in each crate/module's `status.md`.
 - **Rust**: stable toolchain (`rustup`); `wasm32-unknown-unknown` target for the
   `no_std` direction guard.
 - **Java**: JDK 17+ (Maven `release=17`; the whole stack runs on every LTS from 17).
-- **GTK4** (Linux) for `pathland-render-gtk`.
+- **GTK4** for `pathland-render-gtk`: Linux packages (GTK4, libadwaita,
+  GStreamer + plugins), or on macOS the stopgap Homebrew set
+  (`brew install gtk4 libadwaita gstreamer gst-plugins-base gst-plugins-good gst-libav`).
+  macOS is a stopgap until the deferred Apple-native renderer lands (ADR-0021).
 
 ## Build & test
 

@@ -189,8 +189,8 @@ build) carries no JNA.
   a latency allowance ahead, and a learned margin that grows when a report
   outruns the emitted window and relaxes on contained/final reports (ADR-0015);
   the author does not configure overscan. Focused-row
-  pinning is implemented on the JVM/web path (issue #204); Qt and Rust DSL
-  parity remain follow-ups.
+  pinning is implemented on the JVM/web path (issue #204); Rust DSL parity
+  remains a follow-up (Qt was removed by ADR-0021).
 
 ## Package boundary
 

@@ -8,7 +8,7 @@ import java.nio.charset.StandardCharsets
 /**
  * Decodes raw `EVENT`-category opcodes drained from the shared ring into
  * [Event] objects, resolving strings from the shared host → guest event arena.
- * Shared by the GTK and Qt desktop hosts.
+ * Shared by the GTK desktop host.
  */
 class RingEventReader(
     private val ringPtr: Pointer?,
