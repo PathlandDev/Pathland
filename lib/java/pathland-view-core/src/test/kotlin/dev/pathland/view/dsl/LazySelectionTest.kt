@@ -151,7 +151,7 @@ class LazySelectionTest {
     }
 
     @Test
-    fun keyboardSelectionInsideTheWindowDoesNotRequestAScroll() {
+    fun keyboardSelectionInsideTheWindowRequestsANearestReveal() {
         val selected = signal(0)
         val focus = signal(true)
         val mounted = mount(
@@ -170,7 +170,8 @@ class LazySelectionTest {
         key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_DOWN)
         assertEquals(1, selected.value)
         val frame = mounted.sink.frame()
-        assertTrue(scrollOps(frame).isEmpty(), "a nearby selection uses focus reveal, not a scroll command")
+        val scroll = scrollOps(frame).single()
+        assertEquals(1, scroll.b(), "the nearest reveal targets the selected item")
     }
 
     @Test

@@ -1,6 +1,6 @@
 # pathland-render-gtk — implementation status
 
-**Last updated:** November 20, 2026
+**Last updated:** December 2, 2026
 
 The **GTK4 renderer**: maps opcode frames incrementally onto native GTK widgets
 (shared-memory desktop path). Protocol contract: `spec/`. Design-token contract:
@@ -249,13 +249,15 @@ compatibility.
     **deferred to the idle pump** (`flush_pending` before each frame), which also
     prevents a control-echo loop when the host writes the same value back.
 
-## Not implemented / gaps
+- **Keyboard focus + reveal (ADR-0018/ADR-0020)**: `META::SET_FOCUS`/clear is
+  applied after the frame's tree/property deltas; a `FOCUS`-listener node is made
+  focusable and reports `FOCUS_CHANGED`; per-node `KEY_DOWN`/`KEY_UP` report
+  through a GDK→canonical key/modifier mapper (repeat synthesis; arrows/Enter/
+  Space consume, Tab keeps native traversal). `META::SCROLL_TO_ITEM` scrolls the
+  nearest scroller to the item's virtual offset with a deferred allocation
+  pass; a 150 ms quiet-period forces the final same-range `VISIBLE_RANGE` report.
 
-- **Keyboard focus (ADR-0018)**: `META::SET_FOCUS` is not applied, a
-  `FOCUS`-listener node is not made focusable, and per-node `KEY_DOWN`/`KEY_UP`
-  events are not reported (only window-level Escape/BackSpace). Focus observation
-  for nodes that are focusable natively exists; full roving-row keyboard
-  navigation is a follow-up.
+## Not implemented / gaps
 
 - **`ViewThatFits` (VIEW_THAT_FITS 0x17 / FIT_QUERY 0x1039 LIST / FIT_CHANGED 0x13) is
   NOT implemented in the GTK renderer (removed)** — a fit slot node is unmapped (no
@@ -342,8 +344,8 @@ compatibility.
   `VISIBLE_RANGE` from the scroll adjustment (assuming the lazy box is the
   scroll view's direct content). Lazy stacks also use app-declared variable item
   extents for spacers/range math. The JVM engine derives the reactive prefetch
-  from the reported range; the GTK reporter currently sends only on range
-  changes, so the final same-range decay report is DOM-only. Lazy grids use a
+  from the reported range; the GTK reporter sends a final same-range report
+  after a 150 ms quiet period. Lazy grids use a
   wrapper `GtkBox` with an
   inner `GtkGrid` and the same spacer/range machinery; auto-fit grids
   collapse to a single track (spec-permitted; measurement is a follow-up), and

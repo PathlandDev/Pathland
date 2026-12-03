@@ -205,11 +205,12 @@ Pointer events carry a viewport-relative point in **logical points** (`B`=x,
   The reveal MUST use the batch's final layout and virtual padding; a lazy
   window slide changes the container's leading padding, so revealing before
   that refresh leaves the target at a stale offset.
-- **Lazy reveal**: when a selection moves outside the emitted lazy window, the
-  engine may emit `META::SCROLL_TO_ITEM` (see
-  [OPCODE.md](./OPCODE.md#meta-0x04)) so the renderer scrolls the container to
-  the item's virtual offset without materializing the rows in between. Focus may
-  follow with `SET_FOCUS` once the target row is materialized.
+- **Lazy reveal**: when a focused selection changes, the engine may emit
+  `META::SCROLL_TO_ITEM` (see [OPCODE.md](./OPCODE.md#meta-0x04)) so the
+  renderer scrolls the container to the item's virtual offset; when the target
+  is outside the emitted window the engine also jumps the window to it rather
+  than materializing the rows in between. Focus follows with `SET_FOCUS` once
+  the target row is materialized.
 - **Focus preservation**: renderers MUST preserve an existing focus target
   across structural deltas that move or re-insert it (a keyed lazy window can
   reorder the focused row). A move is not a focus change: the renderer MUST NOT

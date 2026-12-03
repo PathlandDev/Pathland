@@ -35,13 +35,14 @@ that is surprising and is removed by this decision.
   `1` start, `2` center, `3` end). The renderer computes the item's virtual
   offset from the container's window properties and scrolls the nearest
   viewport. It does not focus and does not materialize unmounted rows.
-- On a keyboard selection change whose target is outside the emitted window,
-  the engine jumps the emitted window to the target (no gap union) and emits
-  `SCROLL_TO_ITEM`; the target row is then materialized and the existing focus
-  binding emits `SET_FOCUS`. The renderer applies the scroll after layout and
-  virtual-padding refresh, then focuses/reveals the row.
-- Focus reveal for targets already inside the emitted window is deferred until
-  after the batch's lazy padding refresh.
+- On a focused keyboard selection change, the engine emits `SCROLL_TO_ITEM`
+  (nearest alignment) for the target and the existing focus binding emits
+  `SET_FOCUS` for the materialized row. If the target is outside the emitted
+  window, it also jumps the emitted window to the target (no gap union). The
+  renderer applies the scroll after layout and virtual-padding refresh, then
+  focuses the row.
+- Focus reveal remains the renderer fallback for focus changes without a scroll
+  request; it is deferred until after the batch's lazy padding refresh.
 
 Exact requirements live in `spec/OPCODE.md` §META, `spec/EVENTS.md` §Focus
 reveal, `spec/DSL.md` §Virtualized lists, and `spec/LAYOUT.md` §Virtual extent.
