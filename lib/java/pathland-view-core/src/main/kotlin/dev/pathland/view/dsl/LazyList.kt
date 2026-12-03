@@ -330,11 +330,16 @@ internal class LazyStackView(
             }
             selection.consumeReveal()?.let { pendingReveal = it.coerceIn(0, count - 1) }
             val target = pendingReveal
-            if (target != null && (target < first || target > end)) {
-                val span = (end - first + 1).coerceAtLeast(1)
-                first = (target - span / 2).coerceIn(0, (count - span).coerceAtLeast(0))
-                end = (first + span - 1).coerceAtMost(count - 1)
-                revealWindow = first..end
+            if (target != null) {
+                if (target < first || target > end) {
+                    val span = (end - first + 1).coerceAtLeast(1)
+                    first = (target - span / 2).coerceIn(0, (count - span).coerceAtLeast(0))
+                    end = (first + span - 1).coerceAtMost(count - 1)
+                    revealWindow = first..end
+                }
+                // One-shot reveal: the renderer scrolls the item to the nearest
+                // edge; focus follows. Near targets need this too (GTK does not
+                // auto-reveal on grab_focus).
                 revealCommand = target
             }
         }
@@ -353,7 +358,7 @@ internal class LazyStackView(
             if (index > end) end = index
         }
         if (count > 0 && end >= first) tracker.noteEmitted(first..end)
-        revealCommand?.let { node.scrollToItem = it }
+        revealCommand?.let { node.scrollToItem = it; revealCommand = null }
 
         val firstOffset = if (extents != null) {
             var sum = 0f
@@ -590,8 +595,8 @@ internal class LazyGridWindowView(
                     first = (unit - span / 2).coerceIn(0, (unitCount - span).coerceAtLeast(0))
                     end = (first + span - 1).coerceAtMost(unitCount - 1)
                     revealWindow = first..end
-                    revealCommand = target
                 }
+                revealCommand = target
             }
         }
 
@@ -609,7 +614,7 @@ internal class LazyGridWindowView(
             if (unit > end) end = unit
         }
         if (unitCount > 0 && end >= first) tracker.noteEmitted(first..end)
-        revealCommand?.let { node.scrollToItem = it }
+        revealCommand?.let { node.scrollToItem = it; revealCommand = null }
 
         node.properties[Properties.ITEM_COUNT] = unitCount
         node.properties[Properties.ITEM_EXTENT] = extent

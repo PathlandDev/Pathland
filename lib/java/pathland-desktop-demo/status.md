@@ -42,6 +42,12 @@ shared-renderer story. Protocol contract: `spec/`.
   extracts the demo assets, runs GTK (1180×800), drains and dispatches events.
 - The `Emitter` sets `BINDING_ID` on bound controls for `RingOpcodeSink`s (the
   GTK renderer gates `TEXT_CHANGED`/`VALUE_CHANGED` on it).
+- GTK keyboard focus (`META::SET_FOCUS`, `FOCUS_CHANGED`, per-node `KEY_DOWN`/
+  `KEY_UP`) and the lazy `SCROLL_TO_ITEM` reveal are wired through the shared
+  ring; the focused row is focusable and the renderer scrolls it into view.
+- `ViewThatFits` slots are rendered by GTK (one candidate visible, selected
+  from the slot's allocated width) and `FIT_CHANGED` rides the ring back to the
+  `Emitter`'s fit sink.
 
 ## Not implemented / gaps
 
@@ -52,6 +58,11 @@ shared-renderer story. Protocol contract: `spec/`.
   `TEXT_EDITOR` render but do not (yet) emit events under GTK.
 - macOS requires `-XstartOnFirstThread` for the GTK host.
 - No automated GUI test (headless renderer tests live in the Rust crates).
+- Manual verification is pending on Linux and macOS: keyboard focus/navigation,
+  `SCROLL_TO_ITEM` reveal, `ViewThatFits` band swaps, lazy scrolling, and media
+  playback.
+- macOS is a GTK stopgap (ADR-0021): app-bundle packaging, IME, and accessibility
+  are unverified/non-native by design.
 - `RingEventReader` decodes `VISIBLE_RANGE` (0x15); GTK lazy-stack windowing is
   wired.
 

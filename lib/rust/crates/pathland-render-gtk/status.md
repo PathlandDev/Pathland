@@ -1,6 +1,6 @@
 # pathland-render-gtk — implementation status
 
-**Last updated:** November 20, 2026
+**Last updated:** December 2, 2026
 
 The **GTK4 renderer**: maps opcode frames incrementally onto native GTK widgets
 (shared-memory desktop path). Protocol contract: `spec/`. Design-token contract:
@@ -10,6 +10,26 @@ The **GTK4 renderer**: maps opcode frames incrementally onto native GTK widgets
 on Linux and a **best-effort macOS stopgap** until an Apple-native renderer
 lands. On macOS, expect non-native menu/IME/accessibility behavior and app-bundle
 packaging work; see the notes below. Qt was removed.
+
+## Outstanding work
+
+- `SCROLL_AXIS` (0x0021) is not applied: the scroll view is greedy on both axes
+  rather than axis-aware.
+- `GRID_TRACKS` is not implemented (GTK `GtkGrid` has no per-track
+  fractional/adaptive widths); use `GRID_COLUMNS`/`GRID_ROWS`.
+- `DATE_PICKER`, `STEPPER`, `COLOR_PICKER`, and `TEXT_EDITOR` render but do not
+  emit their value/date/editing events under GTK.
+- No native video surface yet (audio plays through the shared GStreamer
+  playbin; video needs a `GtkVideo`/GStreamer video sink).
+- Fixed-size images are points-correct but not decoded at the display scale
+  factor (retina crispness).
+- `MENU` has no popover item list; the `AdwNavigationView` adapter ignores the
+  `TRANSITION` hint for per-navigation animation styling.
+- macOS GTK stopgap: app-bundle packaging, IME, and accessibility are
+  unverified/non-native by design.
+- Manual visual verification on Linux and macOS is pending: keyboard
+  focus/navigation, `SCROLL_TO_ITEM` reveal, `ViewThatFits` band swaps, lazy
+  scrolling, and media playback.
 
 **Note (2026-09-23):** the toolkit-free decode core (`RenderTree`/`HostNode`,
 `apply_frame`, token tables + resolution, `concrete_default_tables`,
@@ -249,24 +269,25 @@ compatibility.
     **deferred to the idle pump** (`flush_pending` before each frame), which also
     prevents a control-echo loop when the host writes the same value back.
 
+- **Keyboard focus + reveal (ADR-0018/ADR-0020)**: `META::SET_FOCUS`/clear is
+  applied after the frame's tree/property deltas; a `FOCUS`-listener node is made
+  focusable and reports `FOCUS_CHANGED`; per-node `KEY_DOWN`/`KEY_UP` report
+  through a GDK→canonical key/modifier mapper (repeat synthesis; arrows/Enter/
+  Space consume, Tab keeps native traversal). `META::SCROLL_TO_ITEM` scrolls the
+  nearest scroller to the item's virtual offset with a deferred allocation
+  pass; a 150 ms quiet-period forces the final same-range `VISIBLE_RANGE` report.
+
+- **`ViewThatFits` (VIEW_THAT_FITS 0x17 / FIT_QUERY 0x1039 / FIT_CHANGED 0x13)**:
+  implemented. A fit slot maps to a size-taking `GtkBox` that holds the
+  candidate(s); exactly one candidate is visible, selected from the slot's own
+  allocated width with the shared `pathland_core::fit::fit_index` rule. A
+  full-snapshot with all candidates selects locally; a live single-child form
+  shows the app's candidate. A frame-clock tick plus a post-layout idle
+  re-evaluate on resize and report `FIT_CHANGED` once after the first measure and
+  only on band crossings.
+
 ## Not implemented / gaps
 
-- **Keyboard focus (ADR-0018)**: `META::SET_FOCUS` is not applied, a
-  `FOCUS`-listener node is not made focusable, and per-node `KEY_DOWN`/`KEY_UP`
-  events are not reported (only window-level Escape/BackSpace). Focus observation
-  for nodes that are focusable natively exists; full roving-row keyboard
-  navigation is a follow-up.
-
-- **`ViewThatFits` (VIEW_THAT_FITS 0x17 / FIT_QUERY 0x1039 LIST / FIT_CHANGED 0x13) is
-  NOT implemented in the GTK renderer (removed)** — a fit slot node is unmapped (no
-  widget), `FIT_QUERY` is not decoded, and no `FIT_CHANGED` is reported. The protocol,
-  core, Java DSL, Rust DSL/engine, web (SSR + DOM) and server-routing surfaces are
-  implemented; GTK rendering is deferred because **GTK4 has no size-change
-  notification** (the GTK3 `size-allocate` signal was removed; there is no CSS
-  `@container` analog) — a future renderer would observe its own allocation via a
-  frame-clock `add_tick_callback` (or a `GtkWidget` `allocate` override), derive the
-  fit with `pathland_core::fit::fit_index`, and report `FIT_CHANGED` only on band
-  crossings.
 - **Layout contract (spec/LAYOUT.md)**: aligned — stacks apply the per-child
   rule on **both** axes (main axis: only `FILL`/greedy children stretch and
   leftover goes to them, everything else positioned at the start; cross axis:
@@ -342,8 +363,8 @@ compatibility.
   `VISIBLE_RANGE` from the scroll adjustment (assuming the lazy box is the
   scroll view's direct content). Lazy stacks also use app-declared variable item
   extents for spacers/range math. The JVM engine derives the reactive prefetch
-  from the reported range; the GTK reporter currently sends only on range
-  changes, so the final same-range decay report is DOM-only. Lazy grids use a
+  from the reported range; the GTK reporter sends a final same-range report
+  after a 150 ms quiet period. Lazy grids use a
   wrapper `GtkBox` with an
   inner `GtkGrid` and the same spacer/range machinery; auto-fit grids
   collapse to a single track (spec-permitted; measurement is a follow-up), and

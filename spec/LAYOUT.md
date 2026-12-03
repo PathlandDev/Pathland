@@ -264,8 +264,8 @@ visible range.
 For a lazy grid, the pin is the **unit** (row/column) containing the selected
 item: VGrid `item / columns`, HGrid `item / rows`. The DSL's `LazySelection`
 performs that conversion and unions the selected unit into the window. A
-keyboard reveal whose target is outside the emitted window instead jumps the
-window to the target and emits `META::SCROLL_TO_ITEM`, so the gap is not
+keyboard reveal emits `META::SCROLL_TO_ITEM`; when the target is outside the
+emitted window the engine also jumps the window to the target, so the gap is not
 materialized.
 
 **Variable item extents.** A lazy **stack** (not a grid) MAY carry

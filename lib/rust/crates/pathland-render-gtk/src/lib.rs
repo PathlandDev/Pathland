@@ -39,7 +39,7 @@ use gtk::{
     GestureClick, Label, PropagationPhase,
 };
 use pathland_core::tokens::Scheme;
-use pathland_core::{component_type, listener, property_id, Event, Frame};
+use pathland_core::{category, component_type, key, listener, meta, property_id, Event, Frame};
 use pathland_core_transport::{DriverTransport, FrameSource, OpcodeBatch, RingTransport, TransportError};
 use glib::translate::IntoGlib;
 use gstreamer as gst;
@@ -145,6 +145,7 @@ fn report_lazy_range(
     sink: &Rc<RefCell<dyn FnMut(Event)>>,
     sw: &gtk::ScrolledWindow,
     target: u32,
+    force: bool,
 ) {
     let vertical = info.borrow().vertical;
     let adj = if vertical { sw.vadjustment() } else { sw.hadjustment() };
@@ -192,7 +193,7 @@ fn report_lazy_range(
         let info = info.borrow();
         (info.last_first, info.last_count)
     };
-    if previous == (first, visible) {
+    if !force && previous == (first, visible) {
         return;
     }
     {
@@ -205,6 +206,217 @@ fn report_lazy_range(
         first_index: first,
         count: visible,
     });
+}
+
+/// The scroll offset for `META::SCROLL_TO_ITEM` alignment (`0` nearest, `1`
+/// start, `2` center, `3` end); `None` when already visible.
+fn lazy_scroll_target(
+    item_start: f32,
+    item_extent: f32,
+    viewport_start: f32,
+    viewport_size: f32,
+    alignment: u32,
+) -> Option<f32> {
+    let item_end = item_start + item_extent;
+    match alignment {
+        1 => Some(item_start),
+        2 => Some(item_start - (viewport_size - item_extent).max(0.0) / 2.0),
+        3 => Some(item_end - viewport_size),
+        _ => {
+            if item_start < viewport_start {
+                Some(item_start)
+            } else if item_end > viewport_start + viewport_size {
+                Some(item_end - viewport_size)
+            } else {
+                None
+            }
+        }
+    }
+}
+
+/// Map a GDK keyval to the canonical platform-independent key code
+/// (spec/EVENTS.md §Keyboard). Printable ASCII maps to its uppercase code point.
+fn gdk_key_code(keyval: u32) -> Option<u16> {
+    use gtk::gdk::ffi;
+    let code = match keyval {
+        v if v == ffi::GDK_KEY_BackSpace as u32 => key::BACKSPACE,
+        v if v == ffi::GDK_KEY_Tab as u32 => key::TAB,
+        v if v == ffi::GDK_KEY_Return as u32 || v == ffi::GDK_KEY_KP_Enter as u32 => key::ENTER,
+        v if v == ffi::GDK_KEY_Escape as u32 => key::ESCAPE,
+        v if v == ffi::GDK_KEY_space as u32 => key::SPACE,
+        v if v == ffi::GDK_KEY_Page_Up as u32 => key::PAGE_UP,
+        v if v == ffi::GDK_KEY_Page_Down as u32 => key::PAGE_DOWN,
+        v if v == ffi::GDK_KEY_End as u32 => key::END,
+        v if v == ffi::GDK_KEY_Home as u32 => key::HOME,
+        v if v == ffi::GDK_KEY_Left as u32 => key::ARROW_LEFT,
+        v if v == ffi::GDK_KEY_Up as u32 => key::ARROW_UP,
+        v if v == ffi::GDK_KEY_Right as u32 => key::ARROW_RIGHT,
+        v if v == ffi::GDK_KEY_Down as u32 => key::ARROW_DOWN,
+        v if v == ffi::GDK_KEY_Delete as u32 => key::DELETE,
+        0x20..=0x7e => (keyval as u8).to_ascii_uppercase() as u16,
+        _ => return None,
+    };
+    Some(code)
+}
+
+/// Modifier bitmask per spec/EVENTS.md §Keyboard (Shift=1, Control=2, Alt=4,
+/// Meta/Super=8).
+fn gdk_modifiers(state: gtk::gdk::ModifierType) -> u8 {
+    let mut mask = 0u8;
+    if state.contains(gtk::gdk::ModifierType::SHIFT_MASK) {
+        mask |= 0x01;
+    }
+    if state.contains(gtk::gdk::ModifierType::CONTROL_MASK) {
+        mask |= 0x02;
+    }
+    if state.contains(gtk::gdk::ModifierType::ALT_MASK) {
+        mask |= 0x04;
+    }
+    if state.contains(gtk::gdk::ModifierType::SUPER_MASK)
+        || state.contains(gtk::gdk::ModifierType::META_MASK)
+    {
+        mask |= 0x08;
+    }
+    mask
+}
+
+/// Navigation keys the focused listener owns; Tab keeps native traversal
+/// (spec/EVENTS.md §Keyboard).
+fn consumes_key(code: u16) -> bool {
+    matches!(
+        code,
+        key::ARROW_LEFT | key::ARROW_UP | key::ARROW_RIGHT | key::ARROW_DOWN | key::ENTER | key::SPACE
+    )
+}
+
+fn attach_focus_controller(
+    widget: &gtk::Widget,
+    id: u32,
+    sink: Rc<RefCell<dyn FnMut(Event)>>,
+) {
+    let focus = EventControllerFocus::new();
+    let s = sink.clone();
+    focus.connect_enter(move |_| {
+        s.borrow_mut()(Event::FocusChanged { target: id, focused: true });
+    });
+    let s = sink.clone();
+    focus.connect_leave(move |_| {
+        s.borrow_mut()(Event::FocusChanged { target: id, focused: false });
+    });
+    widget.add_controller(focus);
+}
+
+fn attach_key_events(
+    widget: &gtk::Widget,
+    id: u32,
+    sink: Rc<RefCell<dyn FnMut(Event)>>,
+    down: bool,
+    up: bool,
+) {
+    let key = EventControllerKey::new();
+    key.set_propagation_phase(PropagationPhase::Bubble);
+    let pressed = Rc::new(RefCell::new(HashSet::<u32>::new()));
+    let s = sink.clone();
+    let p = pressed.clone();
+    key.connect_key_pressed(move |_, keyval, _code, state| {
+        let raw = keyval.into_glib();
+        let Some(code) = gdk_key_code(raw) else {
+            return glib::Propagation::Proceed;
+        };
+        let repeat = if p.borrow().contains(&raw) {
+            true
+        } else {
+            p.borrow_mut().insert(raw);
+            false
+        };
+        if down {
+            s.borrow_mut()(Event::KeyDown {
+                target: id,
+                key_code: code,
+                modifiers: gdk_modifiers(state),
+                repeat,
+            });
+        }
+        if consumes_key(code) {
+            glib::Propagation::Stop
+        } else {
+            glib::Propagation::Proceed
+        }
+    });
+    let s = sink;
+    let p = pressed;
+    key.connect_key_released(move |_, keyval, _code, state| {
+        let raw = keyval.into_glib();
+        p.borrow_mut().remove(&raw);
+        if !up {
+            return;
+        }
+        let Some(code) = gdk_key_code(raw) else {
+            return;
+        };
+        s.borrow_mut()(Event::KeyUp {
+            target: id,
+            key_code: code,
+            modifiers: gdk_modifiers(state),
+        });
+    });
+    widget.add_controller(key);
+}
+
+/// Per-`VIEW_THAT_FITS` slot state: thresholds, candidate widgets, and the last
+/// reported fit index (a report is sent once after the first measure, then only
+/// on a band crossing).
+#[derive(Default)]
+struct FitState {
+    thresholds: Vec<f32>,
+    children: Vec<gtk::Widget>,
+    last: Option<usize>,
+    sink: Option<Rc<RefCell<dyn FnMut(Event)>>>,
+}
+
+/// Evaluate a fit slot's allocated width and update visibility / `FIT_CHANGED`.
+fn evaluate_fit(target: u32, widget: &gtk::Widget, state: &Rc<RefCell<FitState>>) {
+    let width = widget.width() as f32;
+    let (index, children, sink, previous) = {
+        let st = state.borrow();
+        if st.children.is_empty() {
+            return;
+        }
+        // Before the first measure the fallback candidate (index 0) is the
+        // spec'd default; still hide the other snapshot candidates immediately.
+        let index = if width > 0.0 {
+            pathland_core::fit::fit_index(&st.thresholds, width).min(st.children.len() - 1)
+        } else {
+            0
+        };
+        (index, st.children.clone(), st.sink.clone(), st.last)
+    };
+    let measurable = width > 0.0;
+    // Exactly one candidate is visible; a live form has just the app-selected
+    // child, a full snapshot has every candidate in FIT_QUERY order.
+    if children.len() > 1 {
+        for (i, child) in children.iter().enumerate() {
+            child.set_visible(i == index);
+        }
+    } else {
+        children[0].set_visible(true);
+    }
+    if !measurable || previous == Some(index) {
+        return;
+    }
+    {
+        let mut st = state.borrow_mut();
+        if st.last == Some(index) {
+            return;
+        }
+        st.last = Some(index);
+    }
+    if let Some(sink) = sink {
+        sink.borrow_mut()(Event::FitChanged {
+            target,
+            index: index as f32,
+        });
+    }
 }
 
 /// The GTK4 renderer: a retained `id → gtk::Widget` map kept in sync with the
@@ -260,6 +472,10 @@ pub struct GtkRenderer {
     lazy_grids: HashMap<u32, gtk::Grid>,
     /// Windowed lazy stacks whose range handler is attached.
     lazy_attached: HashSet<u32>,
+    /// `VIEW_THAT_FITS` slot state (thresholds, candidates, last report).
+    fit_states: HashMap<u32, Rc<RefCell<FitState>>>,
+    /// Fit slots with a frame-clock tick callback attached.
+    fit_attached: HashSet<u32>,
 }
 
 impl Default for GtkRenderer {
@@ -289,6 +505,8 @@ impl GtkRenderer {
             lazy_info: HashMap::new(),
             lazy_grids: HashMap::new(),
             lazy_attached: HashSet::new(),
+            fit_states: HashMap::new(),
+            fit_attached: HashSet::new(),
         }
     }
 
@@ -338,8 +556,130 @@ impl GtkRenderer {
     /// Unchanged widgets are preserved (no full rebuild); only nodes the frame
     /// touched get their native widget created, updated, or removed.
     pub fn apply_frame(&mut self, frame: &Frame<'_>) {
+        let mut focus: Option<(u32, bool)> = None;
+        let mut scrolls: Vec<(u32, u32, u32)> = Vec::new();
+        for op in frame.opcodes() {
+            if op.category() != category::META {
+                continue;
+            }
+            match op.command() {
+                meta::SET_FOCUS => focus = Some((op.a(), op.b() != 0)),
+                meta::SCROLL_TO_ITEM => scrolls.push((op.a(), op.b(), op.c())),
+                _ => {}
+            }
+        }
         self.tree.apply_frame(frame);
         self.sync();
+        if let Some((target, focused)) = focus {
+            self.apply_focus(target, focused);
+        }
+        for (target, index, alignment) in scrolls {
+            self.scroll_to_item(target, index, alignment);
+        }
+    }
+
+    /// Apply `META::SET_FOCUS` after the frame's tree/property deltas and lazy
+    /// sync. Focus is renderer state; the target must be focusable first.
+    fn apply_focus(&mut self, target: u32, focused: bool) {
+        if focused {
+            if let Some(widget) = self.widgets.get(&target) {
+                widget.set_focusable(true);
+                widget.grab_focus();
+            }
+            return;
+        }
+        if target == 0 {
+            if let Some(root) = self.root_widget() {
+                if let Some(window) = root
+                    .ancestor(gtk::Window::static_type())
+                    .and_then(|w| w.downcast::<gtk::Window>().ok())
+                {
+                    gtk::prelude::GtkWindowExt::set_focus(&window, None::<&gtk::Widget>);
+                }
+            }
+            return;
+        }
+        if let Some(widget) = self.widgets.get(&target).cloned() {
+            if widget.has_focus() {
+                if let Some(window) = widget
+                    .ancestor(gtk::Window::static_type())
+                    .and_then(|w| w.downcast::<gtk::Window>().ok())
+                {
+                    gtk::prelude::GtkWindowExt::set_focus(&window, None::<&gtk::Widget>);
+                }
+            }
+        }
+    }
+
+    /// Reveal a lazy item by scrolling its nearest viewport (`META::SCROLL_TO_ITEM`).
+    /// GTK allocation runs after this frame; defer the adjustment write one
+    /// main-loop turn so spacers/allocations are current.
+    fn scroll_to_item(&mut self, target: u32, index: u32, alignment: u32) {
+        let Some(info) = self.lazy_info.get(&target).cloned() else {
+            return;
+        };
+        let Some(widget) = self.widgets.get(&target).cloned() else {
+            return;
+        };
+        let Some(sw) = widget
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_then(|w| w.downcast::<gtk::ScrolledWindow>().ok())
+        else {
+            return;
+        };
+        let tracks = self
+            .tree
+            .node(target)
+            .map(|node| {
+                if is_lazy_grid(node) {
+                    layout::grid_track(node).unwrap_or(1).max(1)
+                } else {
+                    1
+                }
+            })
+            .unwrap_or(1);
+        let (vertical, item_start, item_extent) = {
+            let info = info.borrow();
+            let stride = info.extent + info.spacing;
+            let (offset, extent) = if tracks > 1 {
+                // Lazy-grid wrapper: leading spacer is `first*stride - spacing`,
+                // so the first emitted unit starts one spacing before the
+                // uniform `unit*stride` origin.
+                (
+                    (((index / tracks) as f32 * stride) - info.spacing).max(0.0),
+                    info.extent,
+                )
+            } else if !info.extents.is_empty()
+                && index >= info.first
+                && (index - info.first) < info.extents.len() as u32
+            {
+                let offset = (index - info.first) as usize;
+                let mut cursor = info.first_offset;
+                for value in &info.extents[..offset] {
+                    cursor += *value + info.spacing;
+                }
+                (cursor, info.extents[offset])
+            } else {
+                (index as f32 * stride, info.extent)
+            };
+            (info.vertical, offset, extent)
+        };
+        let adj = if vertical { sw.vadjustment() } else { sw.hadjustment() };
+        let Some(target_value) = lazy_scroll_target(
+            item_start,
+            item_extent,
+            adj.value() as f32,
+            adj.page_size() as f32,
+            alignment,
+        ) else {
+            return;
+        };
+        let upper = (adj.upper() - adj.page_size()).max(adj.lower());
+        let value = f64::from(target_value).clamp(adj.lower(), upper);
+        let _ = glib::idle_add_local(move || {
+            adj.set_value(value);
+            glib::ControlFlow::Break
+        });
     }
 
     /// The root widget (the native element for the tree root).
@@ -374,6 +714,8 @@ impl GtkRenderer {
             self.lazy_info.remove(&id);
             self.lazy_grids.remove(&id);
             self.lazy_attached.remove(&id);
+            self.fit_states.remove(&id);
+            self.fit_attached.remove(&id);
         }
 
         // Media players are keyed by **controller** id, and a controller has no
@@ -565,6 +907,11 @@ impl GtkRenderer {
         // listeners. Buttons listen to pointer down/move/up by default; any
         // node can request more via the `EVENT_LISTENERS` property.
         let mask = desired_listeners(node);
+        if mask & listener::FOCUS != 0 {
+            // Containers/labels are not focusable by default; a FOCUS listener
+            // makes the row a native tab stop (spec/EVENTS.md §Keyboard).
+            widget.set_focusable(true);
+        }
         self.attach_listeners(node.id, &widget, mask);
         // Value/text events: value-bearing controls report by component type,
         // gated by the transport-aware event guards (a `BINDING_ID`).
@@ -775,7 +1122,6 @@ entry.set_placeholder_text(Some(node.string_property(property_id::PROMPT).unwrap
         }
         let listeners = node.u32_property(property_id::EVENT_LISTENERS, 0);
         let want_editing = listeners & listener::EDITING != 0;
-        let want_focus = listeners & listener::FOCUS != 0;
         let drag_state = self.drag_state.clone();
         let sink = self.event_sink.clone();
 
@@ -846,20 +1192,6 @@ if want_editing {
             _ => {}
         }
 
-        if want_focus {
-            if let Some(sink) = sink {
-                let focus = EventControllerFocus::new();
-                let s = sink.clone();
-                focus.connect_enter(move |_| {
-                    s.borrow_mut()(Event::FocusChanged { target: id, focused: true });
-                });
-                let s = sink.clone();
-                focus.connect_leave(move |_| {
-                    s.borrow_mut()(Event::FocusChanged { target: id, focused: false });
-                });
-                widget.add_controller(focus);
-            }
-        }
     }
 
     /// Drive a media **controller**'s native stream from its control properties
@@ -1094,6 +1426,18 @@ fn create_media_player(&mut self, id: u32, resolved: String) -> Option<MediaPlay
                     new & listener::WHEEL != 0,
                 );
             }
+            if new & listener::FOCUS != 0 {
+                attach_focus_controller(widget, id, sink.clone());
+            }
+            if new & (listener::KEY_DOWN | listener::KEY_UP) != 0 {
+                attach_key_events(
+                    widget,
+                    id,
+                    sink,
+                    new & listener::KEY_DOWN != 0,
+                    new & listener::KEY_UP != 0,
+                );
+            }
         }
         self.attached_listeners.insert(id, mask);
     }
@@ -1108,6 +1452,7 @@ fn create_media_player(&mut self, id: u32, resolved: String) -> Option<MediaPlay
         }
         match widget_kind(node.component_type) {
             WidgetKind::Stack => self.sync_stack_children(parent_id, children, node),
+            WidgetKind::Fit => self.sync_fit_children(parent_id, children, node),
             WidgetKind::Grid => self.sync_grid_children(parent_id, children, node),
             WidgetKind::ScrollView => self.sync_scroll_children(parent_id, children),
             WidgetKind::Overlay => self.sync_overlay_children(parent_id, children, node),
@@ -1133,6 +1478,53 @@ fn create_media_player(&mut self, id: u32, resolved: String) -> Option<MediaPlay
     /// (`valign=Start`, `vexpand=false`) and can never claim leftover space —
     /// a `GtkBox` otherwise hands it to children left at GTK's default
     /// `Align::Fill`/expand state, which spreads e.g. a library's rows.
+    /// Reconcile a `VIEW_THAT_FITS` slot: all candidates are children (a full
+    /// snapshot may carry them all); exactly one is visible, selected by the
+    /// slot's own allocated width. A frame-clock tick + a post-layout idle
+    /// report the derived index (`FIT_CHANGED`) once and on band crossings.
+    fn sync_fit_children(&mut self, parent_id: u32, children: &[u32], node: &HostNode) {
+        let Some(parent) = self.widgets.get(&parent_id).cloned() else {
+            return;
+        };
+        if !parent.is::<GtkBox>() {
+            return;
+        }
+        self.reconcile_box_children(&parent, children);
+        let state = self
+            .fit_states
+            .entry(parent_id)
+            .or_insert_with(|| Rc::new(RefCell::new(FitState::default())))
+            .clone();
+        {
+            let mut st = state.borrow_mut();
+            st.thresholds = node
+                .lists
+                .get(&property_id::FIT_QUERY)
+                .cloned()
+                .unwrap_or_default();
+            st.children = children
+                .iter()
+                .filter_map(|id| self.widgets.get(id).cloned())
+                .collect();
+            st.sink = self.event_sink.clone();
+        }
+        if self.fit_attached.insert(parent_id) {
+            let tick_state = state.clone();
+            parent.add_tick_callback(move |widget, _| {
+                evaluate_fit(parent_id, widget, &tick_state);
+                glib::ControlFlow::Continue
+            });
+        }
+        // Measured after this frame's allocation; the tick handles resizes.
+        let idle_parent = parent.clone();
+        let idle_state = state.clone();
+        let _ = glib::idle_add_local(move || {
+            evaluate_fit(parent_id, &idle_parent, &idle_state);
+            glib::ControlFlow::Break
+        });
+        evaluate_fit(parent_id, &parent, &state);
+    }
+
     fn sync_stack_children(&mut self, parent_id: u32, children: &[u32], node: &HostNode) {
         let Some(parent) = self.widgets.get(&parent_id).cloned() else {
             return;
@@ -1279,14 +1671,35 @@ fn create_media_player(&mut self, id: u32, resolved: String) -> Option<MediaPlay
         let info_v = info.clone();
         let sink_v = sink.clone();
         let sw_v = sw.clone();
+        let final_timer: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
+        let timer_v = final_timer.clone();
         adj.connect_value_changed(move |_| {
-            report_lazy_range(&info_v, &sink_v, &sw_v, parent_id);
+            report_lazy_range(&info_v, &sink_v, &sw_v, parent_id, false);
+            // GTK has no scrollend: after the gesture goes quiet, force the
+            // final same-range report so the engine releases prefetched rows
+            // and settles a reveal (spec/EVENTS.md §Visible range).
+            if let Some(src) = timer_v.borrow_mut().take() {
+                src.remove();
+            }
+            let info_t = info_v.clone();
+            let sink_t = sink_v.clone();
+            let sw_t = sw_v.clone();
+            let timer_t = timer_v.clone();
+            let src = glib::timeout_add_local(
+                Duration::from_millis(LAZY_FINAL_REPORT_MS),
+                move || {
+                    report_lazy_range(&info_t, &sink_t, &sw_t, parent_id, true);
+                    *timer_t.borrow_mut() = None;
+                    glib::ControlFlow::Break
+                },
+            );
+            *timer_v.borrow_mut() = Some(src);
         });
         let info_c = info.clone();
         let sink_c = sink.clone();
         let sw_c = sw.clone();
         adj.connect_changed(move |_| {
-            report_lazy_range(&info_c, &sink_c, &sw_c, parent_id);
+            report_lazy_range(&info_c, &sink_c, &sw_c, parent_id, false);
         });
         self.lazy_attached.insert(parent_id);
     }
@@ -1635,6 +2048,9 @@ pub enum WidgetKind {
     /// spacing) and never attaches to a parent. Its playback is driven by
     /// [`GtkRenderer::sync_media`] (spec/MEDIA.md).
     Invisible,
+    /// `VIEW_THAT_FITS` → a size-taking slot that shows one candidate selected
+    /// by its allocated width and reports `FIT_CHANGED`.
+    Fit,
     /// Any component the renderer does not map yet → a blank `GtkLabel`.
     Blank,
 }
@@ -1649,6 +2065,7 @@ pub fn widget_kind(component_type: u16) -> WidgetKind {
         // A proxy view (spec/PROXY.md) is a transparent container: render it as a
         // stack box so the spliced (id-remapped) origin subtree lays out in place.
         | component_type::PROXY_VIEW => WidgetKind::Stack,
+        component_type::VIEW_THAT_FITS => WidgetKind::Fit,
         component_type::TEXT => WidgetKind::Text,
         component_type::BUTTON => WidgetKind::Button,
         component_type::GRID
@@ -1744,6 +2161,8 @@ fn is_container(component_type: u16) -> bool {
             // A wrapper-model `VIDEO` surface hosts its custom style's controls as
             // children (spec DSL.md §5.7); the video output itself is not a widget.
             | component_type::VIDEO
+            // A VIEW_THAT_FITS slot hosts its candidate(s) as children.
+            | component_type::VIEW_THAT_FITS
     )
 }
 
@@ -1817,6 +2236,9 @@ const SEEK_DEBOUNCE_MS: u64 = 80;
 /// this long (the settle fallback for `GtkScale` drags, whose release can be
 /// consumed by the scale's own gesture and never reach `GestureClick::released`).
 const DRAG_SETTLE_MS: u64 = 150;
+
+/// Quiet period after a lazy scroll before the final same-range report.
+const LAZY_FINAL_REPORT_MS: u64 = 150;
 
 /// Whether a `MEDIA_POSITION` write is a real seek (a user drag) rather than
 /// the app's echo of its own `MEDIA_TIME_UPDATED` — within 0.25s of the
@@ -2202,6 +2624,12 @@ fn build_widget(node: &HostNode) -> gtk::Widget {
     }
     match widget_kind(node.component_type) {
         WidgetKind::Stack => stack_widget(node),
+        WidgetKind::Fit => {
+            let bx = GtkBox::new(gtk::Orientation::Vertical, 0);
+            bx.set_hexpand(true);
+            bx.set_halign(Align::Fill);
+            bx.upcast()
+        }
         WidgetKind::Text => Label::new(Some(node.text.as_deref().unwrap_or(""))).upcast(),
         WidgetKind::Button => Button::with_label(node.text.as_deref().unwrap_or("")).upcast(),
         WidgetKind::Grid => {
@@ -4016,6 +4444,57 @@ mod tests {
         assert_eq!(pango_weight(400.0), pango::Weight::Normal);
         assert_eq!(pango_weight(600.0), pango::Weight::Semibold);
         assert_eq!(pango_weight(700.0), pango::Weight::Bold);
+    }
+
+    #[test]
+    fn view_that_fits_maps_to_the_fit_slot() {
+        assert_eq!(
+            widget_kind(component_type::VIEW_THAT_FITS),
+            WidgetKind::Fit
+        );
+        assert!(is_container(component_type::VIEW_THAT_FITS));
+    }
+
+    #[test]
+    fn gdk_key_codes_map_to_the_canonical_set() {
+        use pathland_core::key;
+        assert_eq!(
+            gdk_key_code(gtk::gdk::ffi::GDK_KEY_Up as u32),
+            Some(key::ARROW_UP)
+        );
+        assert_eq!(
+            gdk_key_code(gtk::gdk::ffi::GDK_KEY_Return as u32),
+            Some(key::ENTER)
+        );
+        assert_eq!(
+            gdk_key_code(gtk::gdk::ffi::GDK_KEY_Tab as u32),
+            Some(key::TAB)
+        );
+        assert_eq!(gdk_key_code(b'a' as u32), Some(0x41));
+        assert_eq!(gdk_key_code(b'7' as u32), Some(0x37));
+        assert_eq!(gdk_key_code(gtk::gdk::ffi::GDK_KEY_F1 as u32), None);
+    }
+
+    #[test]
+    fn gdk_modifiers_map_to_the_canonical_mask() {
+        use gtk::gdk::ModifierType;
+        assert_eq!(gdk_modifiers(ModifierType::empty()), 0);
+        let all = ModifierType::SHIFT_MASK
+            | ModifierType::CONTROL_MASK
+            | ModifierType::ALT_MASK
+            | ModifierType::SUPER_MASK;
+        assert_eq!(gdk_modifiers(all), 0x0F);
+    }
+
+    #[test]
+    fn lazy_scroll_target_alignments() {
+        // item [100, 140) in a 200px viewport starting at 0.
+        assert_eq!(lazy_scroll_target(100.0, 40.0, 0.0, 200.0, 0), None);
+        assert_eq!(lazy_scroll_target(300.0, 40.0, 0.0, 200.0, 0), Some(140.0));
+        assert_eq!(lazy_scroll_target(300.0, 40.0, 400.0, 200.0, 0), Some(300.0));
+        assert_eq!(lazy_scroll_target(300.0, 40.0, 0.0, 200.0, 1), Some(300.0));
+        assert_eq!(lazy_scroll_target(300.0, 40.0, 0.0, 200.0, 2), Some(220.0));
+        assert_eq!(lazy_scroll_target(300.0, 40.0, 0.0, 200.0, 3), Some(140.0));
     }
 
     /// A minimal `HostNode` for headless widget/kind tests.

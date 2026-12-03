@@ -1,6 +1,6 @@
 # ADR-0021: GTK as the single desktop renderer; Apple and Windows deferred
 
-**Status:** Proposed
+**Status:** Accepted
 **Recorded:** 2026-12-02
 **Scope:** Desktop renderer set, macOS/Windows platform support, build and CI
 **Supersedes:** None (narrows the desktop renderer strategy)
@@ -82,7 +82,7 @@ being built now. Windows has no native renderer.
 
 - Renderer architecture: [AGENTS.md](../../AGENTS.md), [ADR-0002](0002-native-declarative-layout.md),
   [ADR-0007](0007-portable-protocol-core.md).
-- Existing renderer inventories: `lib/rust/crates/pathland-render-gtk/status.md`,
-  `lib/rust/crates/pathland-render-qt/status.md`.
+- Current renderer inventory: `lib/rust/crates/pathland-render-gtk/status.md`
+  (the removed Qt renderer remains in git history).
 - Desktop demo: `lib/java/pathland-desktop-demo/status.md`.
 - Lazy reveal: [ADR-0020](0020-lazy-scroll-to-item-reveal.md).

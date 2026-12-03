@@ -592,11 +592,11 @@ Rules:
   roving tab stop, tap-to-select, arrow/Home/End/Enter navigation, and
   focused-item pinning. Scrolling never changes the app-owned `selectedIndex`;
   the selected row stays pinned (including while the container is unfocused).
-  `focusState` gates `META::SET_FOCUS`. A keyboard selection change requests
-  focus for the selected row; if the target is outside the emitted window the
-  engine jumps the window to it and emits `META::SCROLL_TO_ITEM` so renderers
-  reveal it without materializing the rows in between. A selection cannot be
-  combined with an explicit `pin`.
+  `focusState` gates `META::SET_FOCUS`. A keyboard selection change emits
+  `META::SCROLL_TO_ITEM` (nearest) and requests focus for the selected row; if
+  the target is outside the emitted window the engine also jumps the window to
+  it, so renderers reveal it without materializing the rows in between. A
+  selection cannot be combined with an explicit `pin`.
   Stack navigation is 1D along its axis; grid navigation moves by one row or
   column and stops at edges. Home/End select the first/last item.
 - `LazyVGrid`/`LazyHGrid` use the same data-source window with a **row** or
