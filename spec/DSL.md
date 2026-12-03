@@ -588,17 +588,22 @@ Rules:
 - A full-snapshot/SSR emission carries the first window plus the full virtual
   extent; the client corrects the window after `META::ENVIRONMENT`.
 - Selection: all four lazy containers accept an optional `LazySelection`
-  (`selectedIndex` + `focusState` + activation/key callbacks). It supplies one
-  roving tab stop, tap-to-select, and arrow/Home/End/Enter navigation. Scrolling
-  never changes the app-owned `selectedIndex`; the selected row is materialized
-  only while the emitted window covers it, and it returns selected when scrolled
-  back. `focusState` gates `META::SET_FOCUS`. A keyboard selection change emits
-  `META::SCROLL_TO_ITEM` (nearest) and requests focus for the selected row; if
-  the target is outside the emitted window the engine also jumps the window to
-  it, so renderers reveal it without materializing the rows in between. An
-  explicit `pin` is honored only within one window span of the current window;
-  a farther pin is ignored. A selection cannot be combined with an explicit
-  `pin`.
+  (`selectedIndex` + `focusState` + activation/key callbacks). The **lazy
+  container** is the single roving tab stop and focus target; rows are options,
+  not tab stops. It supplies tap-to-select and arrow/Home/End/Enter navigation.
+  Scrolling never changes the app-owned `selectedIndex`; the selected row is
+  materialized only while the emitted window covers it, and it returns selected
+  when scrolled back. `focusState` gates `META::SET_FOCUS` on the container.
+  A keyboard selection change emits `META::SCROLL_TO_ITEM` (nearest); if the
+  target is outside the emitted window the engine also jumps the window to it,
+  so renderers reveal it without materializing the rows in between. Focus stays
+  on the persistent container, so row rematerialization never re-requests focus.
+  An explicit `pin` is honored only within one window span of the current
+  window; a farther pin is ignored. A selection cannot be combined with an
+  explicit `pin`.
+  For basic single-select semantics the container carries `ROLE=LIST`, rows
+  carry `ROLE=LIST_ITEM`, and the selected row carries `STATE=SELECTED`.
+  Multi-select is deferred (ADR-0024).
   Stack navigation is 1D along its axis; grid navigation moves by one row or
   column and stops at edges. Home/End select the first/last item.
 - `LazyVGrid`/`LazyHGrid` use the same data-source window with a **row** or

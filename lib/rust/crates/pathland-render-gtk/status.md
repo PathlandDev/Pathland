@@ -273,9 +273,11 @@ compatibility.
   applied after the frame's tree/property deltas; a `FOCUS`-listener node is made
   focusable and reports `FOCUS_CHANGED`; per-node `KEY_DOWN`/`KEY_UP` report
   through a GDK→canonical key/modifier mapper (repeat synthesis; arrows/Enter/
-  Space consume, Tab keeps native traversal). `META::SCROLL_TO_ITEM` scrolls the
-  nearest scroller to the item's virtual offset with a deferred allocation
-  pass; a 150 ms quiet-period forces the final same-range `VISIBLE_RANGE` report.
+  Space consume, Tab keeps native traversal). The lazy selector container is the
+  focus target (ADR-0024); selected rows are options, not tab stops.
+  `META::SCROLL_TO_ITEM` scrolls the nearest scroller to the item's virtual
+  offset with a deferred allocation pass; a 150 ms quiet-period forces the final
+  same-range `VISIBLE_RANGE` report.
 
 - **`ViewThatFits` (VIEW_THAT_FITS 0x17 / FIT_QUERY 0x1039 / FIT_CHANGED 0x13)**:
   implemented. A fit slot maps to a size-taking `GtkBox` that holds the

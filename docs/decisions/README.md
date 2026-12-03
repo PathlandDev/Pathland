@@ -31,6 +31,7 @@ additional mandatory behavior or replace either source of truth.
 | [0021](0021-single-desktop-renderer-gtk.md) | GTK as the single desktop renderer; Apple and Windows deferred | Accepted |
 | [0022](0022-bounded-lazy-selection-materialization.md) | Bounded lazy selection materialization | Proposed |
 | [0023](0023-render-scoped-signal-lifetime.md) | Render-scoped reactive signal lifetime | Proposed |
+| [0024](0024-lazy-selector-owns-focus.md) | Lazy selectors own keyboard focus; multi-select deferred | Proposed |
 
 ## Conventions
 

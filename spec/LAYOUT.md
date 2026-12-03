@@ -254,12 +254,13 @@ container.
 application-supplied pinned index. When the pin lies within one window span of
 the visible window, the emitted window is the contiguous union of the visible
 window and the pinned unit; the pinned row stays materialized while the window
-slides so a focused native element is not deleted and recreated. A farther pin
-is ignored. The pin does not change the visible-range window or the scroll
-offset. The union is contiguous, so the engine bounds the honored pin rather
-than allowing an O(gap) emission. The DSL's `LazySelection` does **not**
-auto-pin: the selected row is materialized only while the emitted window covers
-it. Clearing the pin returns the window to the visible range.
+slides. A farther pin is ignored. The pin does not change the visible-range
+window or the scroll offset. The union is contiguous, so the engine bounds the
+honored pin rather than allowing an O(gap) emission. The DSL's `LazySelection`
+does **not** auto-pin: the selected row is materialized only while the emitted
+window covers it. Focus lives on the persistent lazy selector container, not on
+the row, so unmounting a selected row does not move focus (ADR-0024). Clearing
+the pin returns the window to the visible range.
 
 For a lazy grid, a pinned item maps to the **unit** (row/column) containing it:
 VGrid `item / columns`, HGrid `item / rows`; the same one-span bound applies to

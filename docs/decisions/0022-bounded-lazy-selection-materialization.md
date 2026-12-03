@@ -57,9 +57,9 @@ Exact requirements live in `spec/DSL.md` §Virtualized lists and
 
 - An offscreen selected row unmounts. Row-local state survives by key and is
   rebound when it returns; the selected highlight returns with it.
-- An offscreen row that was the native focus target may lose focus; the list
-  focus itself is unaffected. Apps that require an offscreen focused row must
-  use a bounded pin/reveal policy.
+- The selected row is not the native focus target: the persistent lazy
+  selector container owns focus (ADR-0024), so unmounting offscreen rows does
+  not disturb list focus.
 - The emitted window is bounded by the visible range plus the adaptive prefetch
   margin (ADR-0015), so page loads and delta batches stay bounded.
 - Tests change: a far selected row is not emitted; a far explicit pin is
@@ -70,4 +70,5 @@ Exact requirements live in `spec/DSL.md` §Virtualized lists and
 - Authoring: [DSL.md §Virtualized lists](../../spec/DSL.md#virtualized-lists-lazyvstack--lazyhstack).
 - Window contract: [LAYOUT.md §Virtual extent](../../spec/LAYOUT.md#virtual-extent-lazy-containers).
 - Reveal: [ADR-0020](0020-lazy-scroll-to-item-reveal.md).
+- Focus ownership: [ADR-0024](0024-lazy-selector-owns-focus.md).
 - Prefetch: [ADR-0015](0015-reactive-lazy-prefetch.md).

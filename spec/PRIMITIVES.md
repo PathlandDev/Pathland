@@ -229,7 +229,7 @@ from the primitives in this file, so no component IDs are allocated:
 
 | SwiftUI view | Composition |
 |--------------|-------------|
-| `List` | `ScrollView` + `LazyVStack` (or eager `VStack`) of rows; the DSL sets `ROLE=LIST` on the row container and `ROLE=LIST_ITEM` + `SELECTED` per row. Row chrome comes from the environment-scoped `ListStyle` (spec/DSL.md §5.7); no protocol component or list-widget mapping is implied. Keyboard navigation is app-composed at the protocol level: one roving row declares `FOCUS`/`KEY_DOWN`, handles arrows, and requests focus with `META::SET_FOCUS` (ADR-0018). The JVM DSL packages this as `LazySelection` on any lazy stack/grid. |
+| `List` | `ScrollView` + `LazyVStack` (or eager `VStack`) of rows; the DSL sets `ROLE=LIST` on the row container and `ROLE=LIST_ITEM` + `SELECTED` per row. Row chrome comes from the environment-scoped `ListStyle` (spec/DSL.md §5.7); no protocol component or list-widget mapping is implied. Keyboard navigation is app-composed at the protocol level: the selector container declares `FOCUS`/`KEY_DOWN`, handles arrows, and keeps focus with `META::SET_FOCUS` (ADR-0018/ADR-0024); option rows are list items with `STATE=SELECTED`. The JVM DSL packages this as `LazySelection` on any lazy stack/grid. Multi-select is deferred. |
 | `NavigationStack` | app-held navigation state emitting the current destination into a stable `Group` slot (a reactive component slot, [DSL.md §3.4](./DSL.md#34-structural-reactivity-reactive-bodies--slots)); the slot's child swaps on route change, producing `TREE` deltas |
 | `NavigationSplitView` | `HStack` (sidebar + detail) |
 | `Label` | `HStack` + `IMAGE` (or `ICON`) + `TEXT` |

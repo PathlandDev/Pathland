@@ -5,6 +5,7 @@ import dev.pathland.core.protocol.Components
 import dev.pathland.core.protocol.Properties
 import dev.pathland.view.core.Environment
 import dev.pathland.view.core.Platform
+import dev.pathland.view.core.Roles
 import dev.pathland.view.core.View
 import dev.pathland.view.core.Viewport
 import dev.pathland.view.core.signal.Signal
@@ -12,8 +13,10 @@ import dev.pathland.view.core.signal.Signals
 import dev.pathland.view.core.signal.WritableSignal
 import dev.pathland.view.data.PagedDataSource
 import dev.pathland.view.engine.Emitter
+import dev.pathland.view.engine.KeyInput
 import dev.pathland.view.engine.PathlandNode
 import dev.pathland.view.engine.VisibleRangeInput
+import java.util.function.Consumer
 import kotlin.math.abs
 import kotlin.math.ceil
 
@@ -395,6 +398,7 @@ internal class LazyStackView(
         node.properties[Properties.EVENT_LISTENERS] =
             (node.properties[Properties.EVENT_LISTENERS] as? Int ?: 0) or
                 Commands.Listeners.VISIBLE_RANGE
+        selection?.let { applySelectionContainer(node, it, geometry, count) }
         node.lazyWindow = windowSignal
         node.lazyExtent = extent
         if (count > 0 && end >= first) {
@@ -629,6 +633,7 @@ internal class LazyGridWindowView(
         node.properties[Properties.EVENT_LISTENERS] =
             (node.properties[Properties.EVENT_LISTENERS] as? Int ?: 0) or
                 Commands.Listeners.VISIBLE_RANGE
+        selection?.let { applySelectionContainer(node, it, geometry, itemCount) }
         node.lazyWindow = windowSignal
         node.lazyExtent = extent
         if (unitCount > 0 && end >= first) {
@@ -714,6 +719,28 @@ internal class LazyGridWindowView(
         val units = (visible + baseMargin(visible)).coerceIn(1, count)
         return 0 until units
     }
+}
+
+internal fun applySelectionContainer(
+    node: PathlandNode,
+    selection: LazySelection,
+    geometry: LazySelectionGeometry,
+    itemCount: Int,
+) {
+    if (itemCount <= 0) return
+    // Read the focus signal here so the container slot re-renders and emits
+    // SET_FOCUS when the app changes focus; the container persists across row
+    // window slides, so a focused selection cannot be lost/revealed on scroll.
+    selection.focusState.get()
+    node.properties[Properties.EVENT_LISTENERS] =
+        (node.properties[Properties.EVENT_LISTENERS] as? Int ?: 0) or
+            Commands.Listeners.FOCUS or Commands.Listeners.KEY_DOWN
+    if (geometry.kind == LazySelectionKind.STACK) {
+        node.properties[Properties.ROLE] = Roles.LIST.toFloat()
+    }
+    node.focusBinding = selection.focusState
+    node.focusInput = Consumer { selection.onContainerFocusChanged(it) }
+    node.keyInput = KeyInput { selection.handleContainerKey(it, geometry, itemCount) }
 }
 
 internal fun lazyVStack(

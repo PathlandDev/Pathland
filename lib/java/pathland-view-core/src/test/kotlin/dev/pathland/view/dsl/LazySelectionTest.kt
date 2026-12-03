@@ -8,6 +8,7 @@ import dev.pathland.core.transport.FrameOpcodeSink
 import dev.pathland.core.transport.ProtocolFrame
 import dev.pathland.view.core.Environment
 import dev.pathland.view.core.Keys
+import dev.pathland.view.core.Roles
 import dev.pathland.view.core.View
 import dev.pathland.view.engine.Emitter
 import dev.pathland.view.engine.InputDispatcher
@@ -79,30 +80,30 @@ class LazySelectionTest {
             },
         )
         val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        val containerId = mounted.result.rootId()
 
         val initial = mounted.sink.frame()
         assertTrue(focusOps(initial).isEmpty(), "selection does not steal focus at mount")
-        assertEquals(1, focusableIds(initial).size, "one roving tab stop")
+        assertEquals(listOf(containerId), focusableIds(initial), "the lazy container is one roving tab stop")
 
         focus.value = true
         val request = focusOps(mounted.sink.frame()).single()
         assertEquals(1, request.b())
-        assertEquals(focusableIds(initial).single(), request.a())
+        assertEquals(containerId, request.a())
 
         mounted.result.tapActions().values.toList()[2].run()
         assertEquals(tapped, selected.value, "tap reports the selected index")
         assertTrue(tapped >= 0)
         assertTrue(focus.value)
 
-        val tappedFocus = focusedId(mounted.sink.frame())!!
-        key(dispatcher, tappedFocus, Keys.ENTER)
+        key(dispatcher, containerId, Keys.ENTER)
         assertEquals(tapped, activated)
 
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_DOWN)
+        key(dispatcher, containerId, Keys.ARROW_DOWN)
         assertEquals(tapped + 1, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.END)
+        key(dispatcher, containerId, Keys.END)
         assertEquals(29, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.HOME)
+        key(dispatcher, containerId, Keys.HOME)
         assertEquals(0, selected.value)
 
         focus.value = false
@@ -127,14 +128,15 @@ class LazySelectionTest {
             },
         )
         val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        val containerId = mounted.result.rootId()
         mounted.sink.frame()
 
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.END)
+        key(dispatcher, containerId, Keys.END)
         assertEquals(99, selected.value)
 
         val frame = mounted.sink.frame()
         val scroll = scrollOps(frame).single()
-        assertEquals(mounted.result.rootId(), scroll.a(), "scroll target is the lazy container")
+        assertEquals(containerId, scroll.a(), "scroll target is the lazy container")
         assertEquals(99, scroll.b(), "scroll target index")
         val firstIndex = frame.opcodes().first {
             it.category() == Categories.PARAMETER &&
@@ -142,12 +144,7 @@ class LazySelectionTest {
                 (it.b() and 0xffff) == Properties.FIRST_ITEM_INDEX
         }.c()
         assertTrue(firstIndex >= 50, "the window jumps to the target, first=$firstIndex")
-        val targetId = frame.opcodes().first {
-            it.category() == Categories.PARAMETER &&
-                it.command() == Commands.Parameter.SET_TEXT &&
-                frame.stringAt(it.b()) == "99"
-        }.a()
-        assertEquals(targetId, focusedId(frame), "the target row is focused")
+        assertTrue(focusOps(frame).isEmpty(), "reveal does not move focus to an individual row")
     }
 
     @Test
@@ -165,9 +162,10 @@ class LazySelectionTest {
             },
         )
         val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        val containerId = mounted.result.rootId()
         mounted.sink.frame()
 
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_DOWN)
+        key(dispatcher, containerId, Keys.ARROW_DOWN)
         assertEquals(1, selected.value)
         val frame = mounted.sink.frame()
         val scroll = scrollOps(frame).single()
@@ -232,19 +230,19 @@ class LazySelectionTest {
             },
         )
         val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        val containerId = mounted.result.rootId()
         mounted.sink.frame()
 
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.END)
+        key(dispatcher, containerId, Keys.END)
         assertEquals(999, selected.value)
-        val endFrame = mounted.sink.frame()
-        val endFocus = focusedId(endFrame)!!
+        mounted.sink.frame()
 
         // A second far jump must not reconcile a partially assigned tree.
-        key(dispatcher, endFocus, Keys.HOME)
+        key(dispatcher, containerId, Keys.HOME)
         assertEquals(0, selected.value)
         val homeFrame = mounted.sink.frame()
         assertEquals(0, scrollOps(homeFrame).single().b())
-        assertTrue(focusedId(homeFrame) != endFocus, "focus returns to the top row")
+        assertTrue(focusOps(homeFrame).isEmpty(), "focus stays on the lazy container")
     }
 
     @Test
@@ -262,21 +260,17 @@ class LazySelectionTest {
             },
         )
         val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        val containerId = mounted.result.rootId()
         mounted.sink.frame()
 
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.END)
+        key(dispatcher, containerId, Keys.END)
         assertEquals(99, selected.value)
 
         val frame = mounted.sink.frame()
         val scroll = scrollOps(frame).single()
-        assertEquals(mounted.result.rootId(), scroll.a(), "scroll target is the lazy grid")
+        assertEquals(containerId, scroll.a(), "scroll target is the lazy grid")
         assertEquals(99, scroll.b(), "scroll target item")
-        val targetId = frame.opcodes().first {
-            it.category() == Categories.PARAMETER &&
-                it.command() == Commands.Parameter.SET_TEXT &&
-                frame.stringAt(it.b()) == "99"
-        }.a()
-        assertEquals(targetId, focusedId(frame), "the target cell is focused")
+        assertTrue(focusOps(frame).isEmpty(), "reveal does not move focus to an individual cell")
     }
 
     @Test
@@ -294,12 +288,13 @@ class LazySelectionTest {
             },
         )
         val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        val containerId = mounted.result.rootId()
 
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_RIGHT)
+        key(dispatcher, containerId, Keys.ARROW_RIGHT)
         assertEquals(1, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_LEFT)
+        key(dispatcher, containerId, Keys.ARROW_LEFT)
         assertEquals(0, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_LEFT)
+        key(dispatcher, containerId, Keys.ARROW_LEFT)
         assertEquals(0, selected.value, "stop at left edge")
     }
 
@@ -318,18 +313,19 @@ class LazySelectionTest {
             },
         )
         val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        val containerId = mounted.result.rootId()
 
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_DOWN)
+        key(dispatcher, containerId, Keys.ARROW_DOWN)
         assertEquals(7, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_RIGHT)
+        key(dispatcher, containerId, Keys.ARROW_RIGHT)
         assertEquals(8, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_RIGHT)
+        key(dispatcher, containerId, Keys.ARROW_RIGHT)
         assertEquals(8, selected.value, "stop at the row edge")
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_LEFT)
+        key(dispatcher, containerId, Keys.ARROW_LEFT)
         assertEquals(7, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.END)
+        key(dispatcher, containerId, Keys.END)
         assertEquals(99, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_DOWN)
+        key(dispatcher, containerId, Keys.ARROW_DOWN)
         assertEquals(99, selected.value, "stop at the last row")
 
         focus.value = false
@@ -366,18 +362,19 @@ class LazySelectionTest {
             },
         )
         val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        val containerId = mounted.result.rootId()
 
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_RIGHT)
+        key(dispatcher, containerId, Keys.ARROW_RIGHT)
         assertEquals(4, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_DOWN)
+        key(dispatcher, containerId, Keys.ARROW_DOWN)
         assertEquals(5, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_DOWN)
+        key(dispatcher, containerId, Keys.ARROW_DOWN)
         assertEquals(5, selected.value, "stop at the column edge")
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_LEFT)
+        key(dispatcher, containerId, Keys.ARROW_LEFT)
         assertEquals(3, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.END)
+        key(dispatcher, containerId, Keys.END)
         assertEquals(99, selected.value)
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_RIGHT)
+        key(dispatcher, containerId, Keys.ARROW_RIGHT)
         assertEquals(99, selected.value, "stop at the last column")
 
         selected.value = 99
@@ -405,7 +402,8 @@ class LazySelectionTest {
             },
         )
         val dispatcher = InputDispatcher(mounted.result, signal("/"))
-        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_DOWN)
+        val containerId = mounted.result.rootId()
+        key(dispatcher, containerId, Keys.ARROW_DOWN)
         assertEquals(2, selected.value)
     }
 
@@ -437,6 +435,77 @@ class LazySelectionTest {
         assertTrue(
             texts(frame).none { it == "950" },
             "a pin beyond one window span is ignored, texts=${texts(frame)}",
+        )
+    }
+
+    @Test
+    fun scrollingFocusedSelectionOffscreenDoesNotRefocusOrReveal() {
+        val selected = signal(0)
+        val focus = signal(true)
+        val mounted = mount(
+            LazyVStack(
+                spacing = 0f,
+                selection = LazySelection(selected, focus),
+            ) {
+                ForEach((0 until 1_000).toList(), itemExtent = 20f) { _, index ->
+                    Text("$index")
+                }
+            },
+        )
+        val containerId = mounted.result.rootId()
+        val initial = mounted.sink.frame()
+        assertEquals(containerId, focusedId(initial), "the lazy container owns focus")
+
+        val range = mounted.result.visibleRanges()[containerId]!!
+        range.onVisibleRange(500, 10)
+        val frame = mounted.sink.frame()
+        assertTrue(focusOps(frame).isEmpty(), "scrolling must not re-request row focus")
+        assertTrue(scrollOps(frame).isEmpty(), "scrolling must not reveal the selected row")
+        assertTrue(texts(frame).none { it == "0" }, "the offscreen selected row stays unmounted")
+        assertEquals(0, selected.value, "scrolling never changes the selection")
+        assertTrue(focus.value, "the selector remains focused")
+    }
+
+    @Test
+    fun stackSelectionExposesListAndSelectedRowState() {
+        val mounted = mount(
+            LazyVStack(
+                spacing = 0f,
+                selection = LazySelection(signal(0), signal(false)),
+            ) {
+                ForEach((0 until 10).toList(), itemExtent = 20f) { _, index ->
+                    Text("$index")
+                }
+            },
+        )
+        val frame = mounted.sink.frame()
+        val rootId = mounted.result.rootId()
+        fun property(nodeId: Int, property: Int): Int? =
+            frame.opcodes().firstOrNull {
+                it.category() == Categories.PARAMETER &&
+                    it.command() == Commands.Parameter.SET_PROPERTY &&
+                    it.a() == nodeId &&
+                    (it.b() and 0xffff) == property
+            }?.c()
+        assertEquals(
+            Roles.LIST.toFloat().toRawBits(),
+            property(rootId, Properties.ROLE),
+            "the lazy selector is a list",
+        )
+        val selectedRow = frame.opcodes().first {
+            it.category() == Categories.PARAMETER &&
+                it.command() == Commands.Parameter.SET_TEXT &&
+                frame.stringAt(it.b()) == "0"
+        }.a()
+        assertEquals(
+            Roles.LIST_ITEM.toFloat().toRawBits(),
+            property(selectedRow, Properties.ROLE),
+            "rows are list items",
+        )
+        assertEquals(
+            4f.toRawBits(),
+            property(selectedRow, Properties.STATE),
+            "the selected row exposes the selected state",
         )
     }
 

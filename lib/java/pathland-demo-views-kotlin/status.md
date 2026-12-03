@@ -78,16 +78,16 @@ It owns the app-driven music player and the small sponsored-proxy ad app.
   Visible-range reports are coalesced latest-wins and stale pages are cached
   without rendering, so a fast scrollbar drag back and forth reuses the visited
   windows instead of showing blank rows and refetching (ADR-0017).
-  **Keyboard library navigation (ADR-0018)** — the library uses the shared
-  `LazySelection` component: one roving `FOCUS` tab stop on the service's
-  ephemeral `focusedIndex`; ↑/↓/Home/End move it, Enter/tap play, Space toggles
-  playback. Scrolling never changes the selection; the selected row is
-  materialized only while the emitted window covers it (it unmounts offscreen and
-  returns selected), so scrolling never materializes the gap. A keyboard selection change
-  reveals the selected row (the engine scrolls the lazy window to it and the
-  row receives focus); tapping a row selects and focuses it synchronously before
-  playback. Loaded and skeleton rows share the component's
-  wrapper; placeholder rows are keyboard-focusable too. The selected row uses a
+  **Keyboard library navigation (ADR-0018/ADR-0024)** — the library uses the
+  shared `LazySelection` component: the lazy selector container is the single
+  roving `FOCUS` tab stop; ↑/↓/Home/End move the selected value, Enter/tap play,
+  Space toggles playback. Scrolling never changes the selection; the selected
+  row is materialized only while the emitted window covers it (it unmounts
+  offscreen and returns selected), so scrolling never materializes the gap. A
+  keyboard selection change reveals the selected row with `SCROLL_TO_ITEM`;
+  focus stays on the container, and tapping a row selects and focuses it
+  synchronously before playback. Loaded and skeleton rows share the component's
+  wrapper; option rows are not individual tab stops. The selected row uses a
   blue background while the list is focused and a neutral gray background while
   it is not; text stays black when unfocused. Every row keeps a stable leading
   speaker icon child and the current track reveals it by opacity, so switching

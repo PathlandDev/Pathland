@@ -44,7 +44,8 @@ shared-renderer story. Protocol contract: `spec/`.
   GTK renderer gates `TEXT_CHANGED`/`VALUE_CHANGED` on it).
 - GTK keyboard focus (`META::SET_FOCUS`, `FOCUS_CHANGED`, per-node `KEY_DOWN`/
   `KEY_UP`) and the lazy `SCROLL_TO_ITEM` reveal are wired through the shared
-  ring; the focused row is focusable and the renderer scrolls it into view.
+  ring; the lazy selector container is the focus target and the renderer scrolls
+  the selected item into view.
 - `ViewThatFits` slots are rendered by GTK (one candidate visible, selected
   from the slot's allocated width) and `FIT_CHANGED` rides the ring back to the
   `Emitter`'s fit sink.
