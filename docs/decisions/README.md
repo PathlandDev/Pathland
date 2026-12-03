@@ -28,7 +28,7 @@ additional mandatory behavior or replace either source of truth.
 | [0017](0017-visible-range-coalescing.md) | Latest-wins coalescing of lazy visible-range reports | Proposed |
 | [0018](0018-app-driven-focus-requests.md) | App-driven focus requests for keyboard navigation | Accepted |
 | [0020](0020-lazy-scroll-to-item-reveal.md) | Scroll-to-item reveal for lazy containers | Accepted |
-| [0021](0021-single-desktop-renderer-gtk.md) | GTK as the single desktop renderer; Apple and Windows deferred | Proposed |
+| [0021](0021-single-desktop-renderer-gtk.md) | GTK as the single desktop renderer; Apple and Windows deferred | Accepted |
 
 ## Conventions
 

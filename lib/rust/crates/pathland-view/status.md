@@ -136,6 +136,11 @@ trees. Protocol contract: `spec/`, authoring surface: `spec/DSL.md`.
 
 ## Not implemented / gaps
 
+- **Focus/keyboard lazy-selection parity (#204)**: the JVM/web path implements
+  `META::SET_FOCUS`, per-node `KEY_DOWN`/`KEY_UP`, roving lazy focus, and the
+  `SCROLL_TO_ITEM` reveal; the Rust DSL/engine has no equivalent
+  `LazySelection`/focus-key authoring surface yet. GTK consumes the opcodes, but
+  Rust-authored apps cannot emit them.
 - **Media traceability pilot:** initial VIDEO-before-`attach()` order loses its
   controller binding in `assign_ids` (MEDIA-001). Existing media tests cover
   controller-first binding and rebuilt-tree identity, not the full emitted-frame

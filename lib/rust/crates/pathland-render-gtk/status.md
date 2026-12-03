@@ -11,6 +11,26 @@ on Linux and a **best-effort macOS stopgap** until an Apple-native renderer
 lands. On macOS, expect non-native menu/IME/accessibility behavior and app-bundle
 packaging work; see the notes below. Qt was removed.
 
+## Outstanding work
+
+- `SCROLL_AXIS` (0x0021) is not applied: the scroll view is greedy on both axes
+  rather than axis-aware.
+- `GRID_TRACKS` is not implemented (GTK `GtkGrid` has no per-track
+  fractional/adaptive widths); use `GRID_COLUMNS`/`GRID_ROWS`.
+- `DATE_PICKER`, `STEPPER`, `COLOR_PICKER`, and `TEXT_EDITOR` render but do not
+  emit their value/date/editing events under GTK.
+- No native video surface yet (audio plays through the shared GStreamer
+  playbin; video needs a `GtkVideo`/GStreamer video sink).
+- Fixed-size images are points-correct but not decoded at the display scale
+  factor (retina crispness).
+- `MENU` has no popover item list; the `AdwNavigationView` adapter ignores the
+  `TRANSITION` hint for per-navigation animation styling.
+- macOS GTK stopgap: app-bundle packaging, IME, and accessibility are
+  unverified/non-native by design.
+- Manual visual verification on Linux and macOS is pending: keyboard
+  focus/navigation, `SCROLL_TO_ITEM` reveal, `ViewThatFits` band swaps, lazy
+  scrolling, and media playback.
+
 **Note (2026-09-23):** the toolkit-free decode core (`RenderTree`/`HostNode`,
 `apply_frame`, token tables + resolution, `concrete_default_tables`,
 `render_tree_from_frame`, `describe`) moved to the shared
@@ -257,8 +277,6 @@ compatibility.
   nearest scroller to the item's virtual offset with a deferred allocation
   pass; a 150 ms quiet-period forces the final same-range `VISIBLE_RANGE` report.
 
-## Not implemented / gaps
-
 - **`ViewThatFits` (VIEW_THAT_FITS 0x17 / FIT_QUERY 0x1039 / FIT_CHANGED 0x13)**:
   implemented. A fit slot maps to a size-taking `GtkBox` that holds the
   candidate(s); exactly one candidate is visible, selected from the slot's own
@@ -267,6 +285,9 @@ compatibility.
   shows the app's candidate. A frame-clock tick plus a post-layout idle
   re-evaluate on resize and report `FIT_CHANGED` once after the first measure and
   only on band crossings.
+
+## Not implemented / gaps
+
 - **Layout contract (spec/LAYOUT.md)**: aligned — stacks apply the per-child
   rule on **both** axes (main axis: only `FILL`/greedy children stretch and
   leftover goes to them, everything else positioned at the start; cross axis:

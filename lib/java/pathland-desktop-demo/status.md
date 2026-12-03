@@ -58,6 +58,11 @@ shared-renderer story. Protocol contract: `spec/`.
   `TEXT_EDITOR` render but do not (yet) emit events under GTK.
 - macOS requires `-XstartOnFirstThread` for the GTK host.
 - No automated GUI test (headless renderer tests live in the Rust crates).
+- Manual verification is pending on Linux and macOS: keyboard focus/navigation,
+  `SCROLL_TO_ITEM` reveal, `ViewThatFits` band swaps, lazy scrolling, and media
+  playback.
+- macOS is a GTK stopgap (ADR-0021): app-bundle packaging, IME, and accessibility
+  are unverified/non-native by design.
 - `RingEventReader` decodes `VISIBLE_RANGE` (0x15); GTK lazy-stack windowing is
   wired.
 
