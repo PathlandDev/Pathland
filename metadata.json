@@ -3,7 +3,7 @@
   "checkpoint_id": "01M8XK1499FV80DGT4F5GCJ0NY",
   "strategy": "manual-commit",
   "branch": "chore/drop-qt-gtk-desktop",
-  "checkpoints_count": 2,
+  "checkpoints_count": 3,
   "files_touched": [
     "AGENTS.md",
     "docs/decisions/0020-lazy-scroll-to-item-reveal.md",
@@ -29,13 +29,20 @@
       "compact_transcript": "/1/transcript.jsonl",
       "content_hash": "/1/content_hash.txt",
       "prompt": ""
+    },
+    {
+      "metadata": "/2/metadata.json",
+      "transcript": "/2/full.jsonl",
+      "compact_transcript": "/2/transcript.jsonl",
+      "content_hash": "/2/content_hash.txt",
+      "prompt": ""
     }
   ],
   "token_usage": {
-    "input_tokens": 181647,
+    "input_tokens": 1107776,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 4670592,
-    "output_tokens": 14223,
-    "api_call_count": 46
+    "cache_read_tokens": 40817024,
+    "output_tokens": 30032,
+    "api_call_count": 96
   }
 }
