@@ -3,7 +3,7 @@
   "checkpoint_id": "01M8XRBWG0WHHE7TA3FFDZRRFA",
   "strategy": "manual-commit",
   "branch": "feat/gtk-focus-reveal-parity",
-  "checkpoints_count": 2,
+  "checkpoints_count": 4,
   "files_touched": [
     "docs/decisions/0021-single-desktop-renderer-gtk.md",
     "docs/decisions/README.md",
@@ -25,13 +25,20 @@
       "compact_transcript": "/1/transcript.jsonl",
       "content_hash": "/1/content_hash.txt",
       "prompt": ""
+    },
+    {
+      "metadata": "/2/metadata.json",
+      "transcript": "/2/full.jsonl",
+      "compact_transcript": "/2/transcript.jsonl",
+      "content_hash": "/2/content_hash.txt",
+      "prompt": "/2/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 0,
+    "input_tokens": 3307706,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 0,
-    "output_tokens": 0,
-    "api_call_count": 0
+    "cache_read_tokens": 7649152,
+    "output_tokens": 4644,
+    "api_call_count": 14
   }
 }
