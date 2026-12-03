@@ -1,0 +1,9 @@
+Read-only investigation in /Users/michael/Development/michaelkrog/Pathland, focused on lib/rust/crates/pathland-render-gtk (and its use of pathland-render-core). I need a precise implementation map to add GTK parity for:
+
+1. META::SET_FOCUS (0x09): where inbound META commands are decoded/applied, how to grab focus on a GTK widget by node id, how focusability is set today, and how FOCUS_CHANGED is reported (if at all).
+2. Per-node KEY_DOWN/KEY_UP: where EVENT_LISTENERS bits are applied, existing event controllers, how raw events are encoded/sent (Event::keyDown?), and how to attach a per-widget key controller.
+3. META::SCROLL_TO_ITEM (0x0A): where frames/META commands flow from the ring/batch into the GTK renderer, whether the shared pathland-render-core `apply_frame`/RenderTree exposes META commands or only the tree, and how the renderer could scroll the nearest GtkScrolledWindow to a lazy item's virtual offset. Existing lazy range reporting/spacers are in sync_lazy_stack.
+4. Lazy final same-range VISIBLE_RANGE report: where report_lazy_range is triggered; what would be needed to send a final report on gesture end (GTK adjustment).
+5. SCROLL/WHEEL events: existing handling or gaps.
+
+Report exact file paths + line numbers for: frame ingestion (ring/batch), META dispatch, event sink, event controllers, lazy stack sync/report, widget creation/property application, and tests. Note any architectural obstacles (e.g., pathland-render-core dropping META commands before the GTK layer). Do not modify anything.

@@ -1,0 +1,34 @@
+{
+  "cli_version": "0.9.0",
+  "checkpoint_id": "01M8XK1499FV80DGT4F5GCJ0NY",
+  "strategy": "manual-commit",
+  "branch": "chore/drop-qt-gtk-desktop",
+  "checkpoints_count": 1,
+  "files_touched": [
+    "AGENTS.md",
+    "docs/decisions/0020-lazy-scroll-to-item-reveal.md",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt",
+    "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/dsl/LazySelectionTest.kt",
+    "lib/rust/crates/pathland-render-gtk/src/lib.rs",
+    "lib/rust/crates/pathland-render-gtk/status.md",
+    "spec/DSL.md",
+    "spec/EVENTS.md",
+    "spec/LAYOUT.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 181647,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 4670592,
+    "output_tokens": 14223,
+    "api_call_count": 46
+  }
+}
