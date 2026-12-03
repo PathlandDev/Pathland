@@ -1,0 +1,130 @@
+{
+  "cli_version": "0.9.0",
+  "checkpoint_id": "01M8XXRC58Y179TSVZBBGDDS2E",
+  "session_id": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-03T12:23:48.041461Z",
+  "branch": "fix/lazy-memory-retention",
+  "checkpoints_count": 7,
+  "save_step_count": 3,
+  "files_touched": [
+    "AGENTS.md",
+    "docs/decisions/0020-lazy-scroll-to-item-reveal.md",
+    "docs/decisions/README.md",
+    "lib/java/pathland-demo-views-kotlin/status.md",
+    "lib/java/pathland-quarkus/src/main/java/dev/pathland/quarkus/QuarkusConnection.java",
+    "lib/java/pathland-quarkus/src/test/java/dev/pathland/quarkus/QuarkusConnectionTest.java",
+    "lib/java/pathland-quarkus/status.md",
+    "lib/java/pathland-server-core/status.md",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/ComputedSignal.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Signals.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Tracked.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazySelection.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/engine/Emitter.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/engine/ViewSlot.kt",
+    "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/dsl/LazySelectionTest.kt",
+    "lib/java/pathland-view-core/status.md",
+    "spec/DSL.md",
+    "spec/LAYOUT.md"
+  ],
+  "agent": "OpenCode",
+  "model": "deepseek-v4.1-flash",
+  "turn_id": "6bd74ae59d6d",
+  "checkpoint_transcript_start": 536,
+  "transcript_lines_at_start": 536,
+  "compact_transcript_start": 536,
+  "token_usage": {
+    "input_tokens": 7575895,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 47162624,
+    "output_tokens": 36379,
+    "api_call_count": 113
+  },
+  "session_metrics": {
+    "turn_count": 33
+  },
+  "initial_attribution": {
+    "calculated_at": "2026-12-03T12:23:47.254578Z",
+    "agent_lines": 0,
+    "agent_removed": 20,
+    "human_added": 0,
+    "human_modified": 0,
+    "human_removed": 95,
+    "total_committed": 35,
+    "total_lines_changed": 115,
+    "agent_percentage": 17.391304347826086,
+    "metric_version": 2
+  },
+  "prompt_attributions": [
+    {
+      "checkpoint_number": 1,
+      "user_lines_added": 574,
+      "user_lines_removed": 95,
+      "agent_lines_added": 0,
+      "agent_lines_removed": 0,
+      "user_added_per_file": {
+        "AGENTS.md": 1,
+        "docs/decisions/0020-lazy-scroll-to-item-reveal.md": 9,
+        "docs/decisions/0022-bounded-lazy-selection-materialization.md": 73,
+        "docs/decisions/0023-render-scoped-signal-lifetime.md": 67,
+        "docs/decisions/README.md": 2,
+        "lib/java/pathland-demo-views-kotlin/status.md": 3,
+        "lib/java/pathland-quarkus/src/main/java/dev/pathland/quarkus/QuarkusConnection.java": 26,
+        "lib/java/pathland-quarkus/src/test/java/dev/pathland/quarkus/QuarkusConnectionTest.java": 22,
+        "lib/java/pathland-quarkus/status.md": 4,
+        "lib/java/pathland-server-core/status.md": 5,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/ComputedSignal.kt": 10,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/SignalScope.kt": 55,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Signals.kt": 30,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Tracked.kt": 2,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt": 24,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazySelection.kt": 34,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/engine/Emitter.kt": 15,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/engine/ViewSlot.kt": 3,
+        "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/core/signal/SignalScopeTest.kt": 52,
+        "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/dsl/LazyRenderLifetimeTest.kt": 61,
+        "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/dsl/LazySelectionTest.kt": 45,
+        "lib/java/pathland-view-core/status.md": 23,
+        "spec/DSL.md": 4,
+        "spec/LAYOUT.md": 4
+      },
+      "user_removed_per_file": {
+        "AGENTS.md": 1,
+        "docs/decisions/0020-lazy-scroll-to-item-reveal.md": 6,
+        "lib/java/pathland-demo-views-kotlin/status.md": 1,
+        "lib/java/pathland-quarkus/src/main/java/dev/pathland/quarkus/QuarkusConnection.java": 1,
+        "lib/java/pathland-server-core/status.md": 1,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Signals.kt": 9,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt": 17,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazySelection.kt": 37,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/engine/Emitter.kt": 1,
+        "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/dsl/LazySelectionTest.kt": 2,
+        "lib/java/pathland-view-core/status.md": 14,
+        "spec/DSL.md": 1,
+        "spec/LAYOUT.md": 4
+      }
+    },
+    {
+      "checkpoint_number": 2,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 608,
+      "agent_lines_removed": 115
+    },
+    {
+      "checkpoint_number": 3,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 608,
+      "agent_lines_removed": 115
+    },
+    {
+      "checkpoint_number": 4,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 608,
+      "agent_lines_removed": 115
+    }
+  ]
+}
