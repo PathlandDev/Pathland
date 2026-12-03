@@ -363,6 +363,62 @@ fn attach_key_events(
     widget.add_controller(key);
 }
 
+/// Per-`VIEW_THAT_FITS` slot state: thresholds, candidate widgets, and the last
+/// reported fit index (a report is sent once after the first measure, then only
+/// on a band crossing).
+#[derive(Default)]
+struct FitState {
+    thresholds: Vec<f32>,
+    children: Vec<gtk::Widget>,
+    last: Option<usize>,
+    sink: Option<Rc<RefCell<dyn FnMut(Event)>>>,
+}
+
+/// Evaluate a fit slot's allocated width and update visibility / `FIT_CHANGED`.
+fn evaluate_fit(target: u32, widget: &gtk::Widget, state: &Rc<RefCell<FitState>>) {
+    let width = widget.width() as f32;
+    let (index, children, sink, previous) = {
+        let st = state.borrow();
+        if st.children.is_empty() {
+            return;
+        }
+        // Before the first measure the fallback candidate (index 0) is the
+        // spec'd default; still hide the other snapshot candidates immediately.
+        let index = if width > 0.0 {
+            pathland_core::fit::fit_index(&st.thresholds, width).min(st.children.len() - 1)
+        } else {
+            0
+        };
+        (index, st.children.clone(), st.sink.clone(), st.last)
+    };
+    let measurable = width > 0.0;
+    // Exactly one candidate is visible; a live form has just the app-selected
+    // child, a full snapshot has every candidate in FIT_QUERY order.
+    if children.len() > 1 {
+        for (i, child) in children.iter().enumerate() {
+            child.set_visible(i == index);
+        }
+    } else {
+        children[0].set_visible(true);
+    }
+    if !measurable || previous == Some(index) {
+        return;
+    }
+    {
+        let mut st = state.borrow_mut();
+        if st.last == Some(index) {
+            return;
+        }
+        st.last = Some(index);
+    }
+    if let Some(sink) = sink {
+        sink.borrow_mut()(Event::FitChanged {
+            target,
+            index: index as f32,
+        });
+    }
+}
+
 /// The GTK4 renderer: a retained `id → gtk::Widget` map kept in sync with the
 /// opcode stream, applying deltas incrementally.
 pub struct GtkRenderer {
@@ -416,6 +472,10 @@ pub struct GtkRenderer {
     lazy_grids: HashMap<u32, gtk::Grid>,
     /// Windowed lazy stacks whose range handler is attached.
     lazy_attached: HashSet<u32>,
+    /// `VIEW_THAT_FITS` slot state (thresholds, candidates, last report).
+    fit_states: HashMap<u32, Rc<RefCell<FitState>>>,
+    /// Fit slots with a frame-clock tick callback attached.
+    fit_attached: HashSet<u32>,
 }
 
 impl Default for GtkRenderer {
@@ -445,6 +505,8 @@ impl GtkRenderer {
             lazy_info: HashMap::new(),
             lazy_grids: HashMap::new(),
             lazy_attached: HashSet::new(),
+            fit_states: HashMap::new(),
+            fit_attached: HashSet::new(),
         }
     }
 
@@ -652,6 +714,8 @@ impl GtkRenderer {
             self.lazy_info.remove(&id);
             self.lazy_grids.remove(&id);
             self.lazy_attached.remove(&id);
+            self.fit_states.remove(&id);
+            self.fit_attached.remove(&id);
         }
 
         // Media players are keyed by **controller** id, and a controller has no
@@ -1388,6 +1452,7 @@ fn create_media_player(&mut self, id: u32, resolved: String) -> Option<MediaPlay
         }
         match widget_kind(node.component_type) {
             WidgetKind::Stack => self.sync_stack_children(parent_id, children, node),
+            WidgetKind::Fit => self.sync_fit_children(parent_id, children, node),
             WidgetKind::Grid => self.sync_grid_children(parent_id, children, node),
             WidgetKind::ScrollView => self.sync_scroll_children(parent_id, children),
             WidgetKind::Overlay => self.sync_overlay_children(parent_id, children, node),
@@ -1413,6 +1478,53 @@ fn create_media_player(&mut self, id: u32, resolved: String) -> Option<MediaPlay
     /// (`valign=Start`, `vexpand=false`) and can never claim leftover space —
     /// a `GtkBox` otherwise hands it to children left at GTK's default
     /// `Align::Fill`/expand state, which spreads e.g. a library's rows.
+    /// Reconcile a `VIEW_THAT_FITS` slot: all candidates are children (a full
+    /// snapshot may carry them all); exactly one is visible, selected by the
+    /// slot's own allocated width. A frame-clock tick + a post-layout idle
+    /// report the derived index (`FIT_CHANGED`) once and on band crossings.
+    fn sync_fit_children(&mut self, parent_id: u32, children: &[u32], node: &HostNode) {
+        let Some(parent) = self.widgets.get(&parent_id).cloned() else {
+            return;
+        };
+        if !parent.is::<GtkBox>() {
+            return;
+        }
+        self.reconcile_box_children(&parent, children);
+        let state = self
+            .fit_states
+            .entry(parent_id)
+            .or_insert_with(|| Rc::new(RefCell::new(FitState::default())))
+            .clone();
+        {
+            let mut st = state.borrow_mut();
+            st.thresholds = node
+                .lists
+                .get(&property_id::FIT_QUERY)
+                .cloned()
+                .unwrap_or_default();
+            st.children = children
+                .iter()
+                .filter_map(|id| self.widgets.get(id).cloned())
+                .collect();
+            st.sink = self.event_sink.clone();
+        }
+        if self.fit_attached.insert(parent_id) {
+            let tick_state = state.clone();
+            parent.add_tick_callback(move |widget, _| {
+                evaluate_fit(parent_id, widget, &tick_state);
+                glib::ControlFlow::Continue
+            });
+        }
+        // Measured after this frame's allocation; the tick handles resizes.
+        let idle_parent = parent.clone();
+        let idle_state = state.clone();
+        let _ = glib::idle_add_local(move || {
+            evaluate_fit(parent_id, &idle_parent, &idle_state);
+            glib::ControlFlow::Break
+        });
+        evaluate_fit(parent_id, &parent, &state);
+    }
+
     fn sync_stack_children(&mut self, parent_id: u32, children: &[u32], node: &HostNode) {
         let Some(parent) = self.widgets.get(&parent_id).cloned() else {
             return;
@@ -1936,6 +2048,9 @@ pub enum WidgetKind {
     /// spacing) and never attaches to a parent. Its playback is driven by
     /// [`GtkRenderer::sync_media`] (spec/MEDIA.md).
     Invisible,
+    /// `VIEW_THAT_FITS` → a size-taking slot that shows one candidate selected
+    /// by its allocated width and reports `FIT_CHANGED`.
+    Fit,
     /// Any component the renderer does not map yet → a blank `GtkLabel`.
     Blank,
 }
@@ -1950,6 +2065,7 @@ pub fn widget_kind(component_type: u16) -> WidgetKind {
         // A proxy view (spec/PROXY.md) is a transparent container: render it as a
         // stack box so the spliced (id-remapped) origin subtree lays out in place.
         | component_type::PROXY_VIEW => WidgetKind::Stack,
+        component_type::VIEW_THAT_FITS => WidgetKind::Fit,
         component_type::TEXT => WidgetKind::Text,
         component_type::BUTTON => WidgetKind::Button,
         component_type::GRID
@@ -2045,6 +2161,8 @@ fn is_container(component_type: u16) -> bool {
             // A wrapper-model `VIDEO` surface hosts its custom style's controls as
             // children (spec DSL.md §5.7); the video output itself is not a widget.
             | component_type::VIDEO
+            // A VIEW_THAT_FITS slot hosts its candidate(s) as children.
+            | component_type::VIEW_THAT_FITS
     )
 }
 
@@ -2506,6 +2624,12 @@ fn build_widget(node: &HostNode) -> gtk::Widget {
     }
     match widget_kind(node.component_type) {
         WidgetKind::Stack => stack_widget(node),
+        WidgetKind::Fit => {
+            let bx = GtkBox::new(gtk::Orientation::Vertical, 0);
+            bx.set_hexpand(true);
+            bx.set_halign(Align::Fill);
+            bx.upcast()
+        }
         WidgetKind::Text => Label::new(Some(node.text.as_deref().unwrap_or(""))).upcast(),
         WidgetKind::Button => Button::with_label(node.text.as_deref().unwrap_or("")).upcast(),
         WidgetKind::Grid => {
@@ -4320,6 +4444,15 @@ mod tests {
         assert_eq!(pango_weight(400.0), pango::Weight::Normal);
         assert_eq!(pango_weight(600.0), pango::Weight::Semibold);
         assert_eq!(pango_weight(700.0), pango::Weight::Bold);
+    }
+
+    #[test]
+    fn view_that_fits_maps_to_the_fit_slot() {
+        assert_eq!(
+            widget_kind(component_type::VIEW_THAT_FITS),
+            WidgetKind::Fit
+        );
+        assert!(is_container(component_type::VIEW_THAT_FITS));
     }
 
     #[test]

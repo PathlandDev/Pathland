@@ -259,16 +259,14 @@ compatibility.
 
 ## Not implemented / gaps
 
-- **`ViewThatFits` (VIEW_THAT_FITS 0x17 / FIT_QUERY 0x1039 LIST / FIT_CHANGED 0x13) is
-  NOT implemented in the GTK renderer (removed)** — a fit slot node is unmapped (no
-  widget), `FIT_QUERY` is not decoded, and no `FIT_CHANGED` is reported. The protocol,
-  core, Java DSL, Rust DSL/engine, web (SSR + DOM) and server-routing surfaces are
-  implemented; GTK rendering is deferred because **GTK4 has no size-change
-  notification** (the GTK3 `size-allocate` signal was removed; there is no CSS
-  `@container` analog) — a future renderer would observe its own allocation via a
-  frame-clock `add_tick_callback` (or a `GtkWidget` `allocate` override), derive the
-  fit with `pathland_core::fit::fit_index`, and report `FIT_CHANGED` only on band
-  crossings.
+- **`ViewThatFits` (VIEW_THAT_FITS 0x17 / FIT_QUERY 0x1039 / FIT_CHANGED 0x13)**:
+  implemented. A fit slot maps to a size-taking `GtkBox` that holds the
+  candidate(s); exactly one candidate is visible, selected from the slot's own
+  allocated width with the shared `pathland_core::fit::fit_index` rule. A
+  full-snapshot with all candidates selects locally; a live single-child form
+  shows the app's candidate. A frame-clock tick plus a post-layout idle
+  re-evaluate on resize and report `FIT_CHANGED` once after the first measure and
+  only on band crossings.
 - **Layout contract (spec/LAYOUT.md)**: aligned — stacks apply the per-child
   rule on **both** axes (main axis: only `FILL`/greedy children stretch and
   leftover goes to them, everything else positioned at the start; cross axis:
