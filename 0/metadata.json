@@ -1,0 +1,103 @@
+{
+  "cli_version": "0.9.0",
+  "checkpoint_id": "01M8Y0D3MF7AE6WW0HSTCVB4M3",
+  "session_id": "ses_dc8baf4aeffeA9AmLy5K6lORqv",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-03T13:10:07.076391Z",
+  "branch": "fix/lazy-memory-retention",
+  "checkpoints_count": 10,
+  "save_step_count": 1,
+  "files_touched": [
+    "AGENTS.md",
+    "docs/decisions/0018-app-driven-focus-requests.md",
+    "docs/decisions/0022-bounded-lazy-selection-materialization.md",
+    "docs/decisions/README.md",
+    "lib/java/pathland-demo-views-kotlin/src/test/kotlin/dev/pathland/demo/music/MusicPlayerViewTest.kt",
+    "lib/java/pathland-demo-views-kotlin/status.md",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazySelection.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/List.kt",
+    "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/dsl/LazySelectionTest.kt",
+    "lib/java/pathland-view-core/status.md",
+    "spec/DSL.md",
+    "spec/EVENTS.md",
+    "spec/LAYOUT.md",
+    "spec/PRIMITIVES.md"
+  ],
+  "agent": "OpenCode",
+  "model": "deepseek-v4.1-flash",
+  "turn_id": "d537439c79d4",
+  "checkpoint_transcript_start": 660,
+  "transcript_lines_at_start": 660,
+  "compact_transcript_start": 660,
+  "token_usage": {
+    "input_tokens": 1272818,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 19902720,
+    "output_tokens": 29214,
+    "api_call_count": 104
+  },
+  "session_metrics": {
+    "turn_count": 43
+  },
+  "initial_attribution": {
+    "calculated_at": "2026-12-03T13:10:06.152901Z",
+    "agent_lines": 0,
+    "agent_removed": 0,
+    "human_added": 0,
+    "human_modified": 14,
+    "human_removed": 131,
+    "total_committed": 0,
+    "total_lines_changed": 149,
+    "agent_percentage": 0,
+    "metric_version": 2
+  },
+  "prompt_attributions": [
+    {
+      "checkpoint_number": 1,
+      "user_lines_added": 348,
+      "user_lines_removed": 137,
+      "agent_lines_added": 0,
+      "agent_lines_removed": 0,
+      "user_added_per_file": {
+        "AGENTS.md": 1,
+        "docs/decisions/0018-app-driven-focus-requests.md": 2,
+        "docs/decisions/0022-bounded-lazy-selection-materialization.md": 4,
+        "docs/decisions/0024-lazy-selector-owns-focus.md": 82,
+        "docs/decisions/README.md": 1,
+        "lib/java/pathland-demo-views-kotlin/src/test/kotlin/dev/pathland/demo/music/MusicPlayerViewTest.kt": 7,
+        "lib/java/pathland-demo-views-kotlin/status.md": 10,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazyList.kt": 27,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazySelection.kt": 23,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/List.kt": 19,
+        "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/dsl/LazySelectionTest.kt": 114,
+        "lib/java/pathland-view-core/status.md": 26,
+        "spec/DSL.md": 16,
+        "spec/EVENTS.md": 8,
+        "spec/LAYOUT.md": 7,
+        "spec/PRIMITIVES.md": 1
+      },
+      "user_removed_per_file": {
+        "AGENTS.md": 1,
+        "docs/decisions/0022-bounded-lazy-selection-materialization.md": 3,
+        "lib/java/pathland-demo-views-kotlin/src/test/kotlin/dev/pathland/demo/music/MusicPlayerViewTest.kt": 17,
+        "lib/java/pathland-demo-views-kotlin/status.md": 10,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/LazySelection.kt": 17,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/List.kt": 1,
+        "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/dsl/LazySelectionTest.kt": 45,
+        "lib/java/pathland-view-core/status.md": 19,
+        "spec/DSL.md": 11,
+        "spec/EVENTS.md": 6,
+        "spec/LAYOUT.md": 6,
+        "spec/PRIMITIVES.md": 1
+      }
+    },
+    {
+      "checkpoint_number": 2,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 348,
+      "agent_lines_removed": 137
+    }
+  ]
+}
