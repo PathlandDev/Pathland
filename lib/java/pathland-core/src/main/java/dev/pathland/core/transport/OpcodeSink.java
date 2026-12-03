@@ -51,6 +51,11 @@ public interface OpcodeSink {
         throw new UnsupportedOperationException("setFocus");
     }
 
+    /** Emit {@code META::SCROLL_TO_ITEM} (reveal a lazy item by target index). */
+    default void scrollToItem(int nodeId, int index, int alignment) {
+        throw new UnsupportedOperationException("scrollToItem");
+    }
+
     /** Whether this sink feeds a renderer that gates raw inputs on a {@code BINDING_ID}. */
     default boolean requiresBindingId() {
         return false;

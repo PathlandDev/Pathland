@@ -142,4 +142,8 @@ class RingOpcodeSink : OpcodeSink, AutoCloseable {
     override fun setFocus(nodeId: Int, focused: Boolean) {
         push(Categories.META, Commands.Meta.SET_FOCUS, 0, nodeId, if (focused) 1 else 0, 0)
     }
+
+    override fun scrollToItem(nodeId: Int, index: Int, alignment: Int) {
+        push(Categories.META, Commands.Meta.SCROLL_TO_ITEM, 0, nodeId, index, alignment)
+    }
 }

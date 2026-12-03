@@ -12,7 +12,7 @@ module depend on this module.
 ## Implemented
 
 - **Protocol** (`dev.pathland.core.protocol`): `Components`, `Properties`,
-  `Commands` (incl. `SET_ATTRIBUTED_TEXT`, `Meta.SET_FOCUS`, `Key` codes), `Categories`, `ValueTypes`, `Opcode`,
+  `Commands` (incl. `SET_ATTRIBUTED_TEXT`, `Meta.SET_FOCUS`, `Meta.SCROLL_TO_ITEM`, `Key` codes), `Categories`, `ValueTypes`, `Opcode`,
   `ValueEncoder`, `WireValue`, `TokenPath`, `ColorValue`. `ColorValue` is the
   small SPI that lets the wire layer encode colors without importing the
   view-side `Color` type.

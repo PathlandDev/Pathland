@@ -17,6 +17,7 @@ import {
   CMD_SET_DATE,
   CMD_SET_DESIGN_TOKEN,
   CMD_SET_FOCUS,
+  CMD_SCROLL_TO_ITEM,
   CMD_SET_PROPERTY,
   CMD_SET_TEXT,
   CMD_SET_WINDOW_METADATA,
@@ -37,6 +38,7 @@ import {
   PROP_COLOR,
   PROP_FONT_SIZE,
   PROP_FONT_WEIGHT,
+  PROP_FIRST_ITEM_INDEX,
   PROP_GRID_COLUMNS,
   PROP_GRID_ROWS,
   PROP_ICON_NAME,
@@ -1745,6 +1747,87 @@ describe("lazy visible-range reporting", () => {
     el.setAttribute("data-pathland-first-item-index", "138");
     refreshLazyWindows(r);
     expect(padding()).toEqual({ top: 138 * 64, bottom: (1000 - 138) * 64 });
+  });
+
+  it("reveals a focused lazy row after the virtual padding is refreshed", () => {
+    document.body.innerHTML =
+      '<div data-pathland-id="1" data-pathland-lazy="vertical" ' +
+      'data-pathland-item-count="1000" data-pathland-item-extent="20px" ' +
+      'data-pathland-item-spacing="0px" data-pathland-first-item-index="0">' +
+      '<div data-pathland-id="2"></div></div>';
+    const lazy = document.querySelector<HTMLElement>("[data-pathland-lazy]")!;
+    const row = document.querySelector<HTMLElement>('[data-pathland-id="2"]')!;
+    const r = renderer();
+    r.byId.set(1, lazy);
+    r.byId.set(2, row);
+    let paddingAtReveal = "";
+    row.scrollIntoView = vi.fn(() => {
+      paddingAtReveal = lazy.style.paddingTop;
+    });
+    row.focus = vi.fn();
+
+    applyBatch(
+      parseBatch(
+        buildBatch([
+          [
+            CAT_PARAMETER,
+            CMD_SET_PROPERTY,
+            0,
+            1,
+            ((VAL_U32 << 16) | PROP_FIRST_ITEM_INDEX) >>> 0,
+            500,
+          ],
+          [CAT_META, CMD_SET_FOCUS, 0, 2, 1],
+        ]),
+      ),
+      r,
+    );
+
+    expect(paddingAtReveal).toBe("10000px");
+    expect(row.focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(row.scrollIntoView).toHaveBeenCalledWith({
+      block: "nearest",
+      inline: "nearest",
+      behavior: expect.stringMatching(/^(auto|smooth)$/),
+    });
+  });
+
+  it("scrolls a lazy container to a requested item index", () => {
+    document.body.innerHTML = "";
+    const scroller = document.createElement("div");
+    scroller.style.overflowY = "auto";
+    const lazy = document.createElement("div");
+    lazy.setAttribute("data-pathland-id", "1");
+    lazy.setAttribute("data-pathland-lazy", "vertical");
+    lazy.setAttribute("data-pathland-item-count", "1000");
+    lazy.setAttribute("data-pathland-item-extent", "20px");
+    lazy.setAttribute("data-pathland-item-spacing", "0px");
+    lazy.setAttribute("data-pathland-first-item-index", "0");
+    scroller.appendChild(lazy);
+    document.body.appendChild(scroller);
+
+    let scrollTop = 0;
+    Object.defineProperty(scroller, "scrollTop", {
+      configurable: true,
+      get: () => scrollTop,
+      set: (value: number) => {
+        scrollTop = value;
+      },
+    });
+    Object.defineProperty(scroller, "clientHeight", { configurable: true, value: 200 });
+    scroller.getBoundingClientRect = () =>
+      ({ top: 0, left: 0, right: 200, bottom: 200, width: 200, height: 200, x: 0, y: 0 }) as DOMRect;
+    lazy.getBoundingClientRect = () =>
+      ({ top: -scrollTop, left: 0, right: 200, bottom: -scrollTop + 200, width: 200, height: 200, x: 0, y: -scrollTop }) as DOMRect;
+
+    const r = renderer();
+    r.byId.set(1, lazy);
+
+    applyBatch(parseBatch(buildBatch([[CAT_META, CMD_SCROLL_TO_ITEM, 0, 1, 500, 0]])), r);
+
+    // item 500 starts at 500 * 20 = 10000; nearest-edge reveal puts its end at
+    // the viewport bottom: 10020 - 200.
+    expect(scrollTop).toBe(9820);
   });
 });
 

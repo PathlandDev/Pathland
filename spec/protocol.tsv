@@ -84,6 +84,7 @@ command	Meta	SET_COLOR_SCHEME	0x06
 command	Meta	RESET_THEME	0x07
 command	Meta	SET_WINDOW_METADATA	0x08
 command	Meta	SET_FOCUS	0x09
+command	Meta	SCROLL_TO_ITEM	0x0A
 
 key	Key	BACKSPACE	0x0008
 key	Key	TAB	0x0009

@@ -67,6 +67,7 @@ public final class Commands {
         public static final int RESET_THEME = 0x07;
         public static final int SET_WINDOW_METADATA = 0x08;
         public static final int SET_FOCUS = 0x09;
+        public static final int SCROLL_TO_ITEM = 0x0A;
 
         private Meta() {
         }

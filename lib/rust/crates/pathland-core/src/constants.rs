@@ -161,6 +161,12 @@ pub mod meta {
     /// renderer applies it after the frame's tree/property deltas. Focus itself
     /// remains renderer state and is observed through `EVENT::FOCUS_CHANGED`.
     pub const SET_FOCUS: u8 = 0x09;
+    /// **Draft.** `A = lazy container nodeId, B = absolute item index,
+    /// C = alignment (0 nearest, 1 start, 2 center, 3 end)` — reveal a lazy
+    /// item by scrolling the nearest viewport (guest → host; spec/EVENTS.md
+    /// §Focus reveal). The renderer computes the item's virtual offset from the
+    /// container's window properties; it does not materialize unmounted rows.
+    pub const SCROLL_TO_ITEM: u8 = 0x0A;
 }
 
 /// Canonical, platform-independent logical key codes carried in

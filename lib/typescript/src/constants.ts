@@ -39,6 +39,7 @@ export const CMD_SET_COLOR_SCHEME = 0x06;
 export const CMD_RESET_THEME = 0x07;
 export const CMD_SET_WINDOW_METADATA = 0x08;
 export const CMD_SET_FOCUS = 0x09;
+export const CMD_SCROLL_TO_ITEM = 0x0A;
 
 // Canonical logical key codes (spec/EVENTS.md §Keyboard).
 export const KEY_BACKSPACE = 0x08;

@@ -312,15 +312,15 @@ class DslTest {
         assertEquals(100, property(Properties.ITEM_COUNT))
         assertEquals(44f, Float.fromBits(property(Properties.ITEM_EXTENT)!!))
         assertEquals(0, property(Properties.FIRST_ITEM_INDEX))
-        // Default first window (20) + overscan (2).
-        assertEquals(22, texts(frame).size)
+        // Default first window (20) + the half-viewport base margin (10).
+        assertEquals(30, texts(frame).size)
 
         result.visibleRanges()[result.rootId()]!!.onVisibleRange(50, 5)
         val delta = sink.frame()
-        assertEquals(9, delta.opcodes().count {
+        assertEquals(23, delta.opcodes().count {
             it.category() == Categories.TREE && it.command() == Commands.Tree.CREATE_NODE
         })
-        assertEquals(48, delta.opcodes().first {
+        assertEquals(41, delta.opcodes().first {
             it.category() == Categories.PARAMETER &&
                 it.command() == Commands.Parameter.SET_PROPERTY &&
                 (it.b() and 0xffff) == Properties.FIRST_ITEM_INDEX
@@ -347,17 +347,17 @@ class DslTest {
         assertEquals(34, property(Properties.ITEM_COUNT))
         assertEquals(44f, Float.fromBits(property(Properties.ITEM_EXTENT)!!))
         assertEquals(0, property(Properties.FIRST_ITEM_INDEX))
-        // Default first window (20) + overscan (2) rows = 66 cells.
-        assertEquals(66, texts(frame).size)
+        // Default first window (20) + the half-viewport base margin (10) rows = 90 cells.
+        assertEquals(90, texts(frame).size)
 
         result.visibleRanges()[result.rootId()]!!.onVisibleRange(10, 2)
         val delta = sink.frame()
-        // Window 8..13 (overscan on both sides) = 6 rows = 18 cells; keys
-        // 24..41 are retained, the other 48 cells are deleted.
+        // Window 4..17 (base margin on both sides) = 14 rows = 42 cells; keys
+        // 12..53 are retained, the other 48 cells are deleted.
         assertEquals(48, delta.opcodes().count {
             it.category() == Categories.TREE && it.command() == Commands.Tree.DELETE_NODE
         })
-        assertEquals(8, delta.opcodes().first {
+        assertEquals(4, delta.opcodes().first {
             it.category() == Categories.PARAMETER &&
                 it.command() == Commands.Parameter.SET_PROPERTY &&
                 (it.b() and 0xffff) == Properties.FIRST_ITEM_INDEX
@@ -419,19 +419,20 @@ class DslTest {
         // The first report uses the base margin.
         ranges.onVisibleRange(0, 5)
         sink.frame()
-        // A fast jump derives a bounded, directional prefetch (base 2 + extra 22).
+        // A fast jump derives a bounded, directional prefetch: the base margin,
+        // the learned undershoot, and one report interval plus latency ahead.
         Thread.sleep(2)
         ranges.onVisibleRange(50, 5)
         val frame = sink.frame()
         assertEquals(
-            48,
+            41,
             frame.opcodes().first {
                 it.category() == Categories.PARAMETER &&
                     it.command() == Commands.Parameter.SET_PROPERTY &&
                     (it.b() and 0xffff) == Properties.FIRST_ITEM_INDEX
             }.c(),
         )
-        assertEquals(31, texts(frame).size)
+        assertEquals(59, texts(frame).size)
     }
 
     @Test
@@ -456,10 +457,10 @@ class DslTest {
         Thread.sleep(2)
         ranges.onVisibleRange(60, 5)
         val frame = sink.frame()
-        // The window start stays at 58; only the prefetched tail (67..88) is
-        // released, so the frame carries 22 deletes and no FIRST_ITEM_INDEX.
+        // The final report releases the directional prefetch: the window shrinks
+        // to 51..73, deleting the previously emitted tail (27 nodes).
         assertEquals(
-            22,
+            27,
             frame.opcodes().count {
                 it.category() == Categories.TREE &&
                     it.command() == Commands.Tree.DELETE_NODE
@@ -757,7 +758,10 @@ class DslTest {
         pin.value = 50
         val pinned = sink.frame()
         assertTrue(texts(pinned).contains("item-50"), "the pinned row is emitted")
-        assertTrue(texts(pinned).contains("item-22"), "the contiguous union keeps the visible window")
+        assertTrue(texts(pinned).contains("item-30"), "the contiguous union adds from the emitted window end")
+        assertEquals(0, pinned.opcodes().count {
+            it.category() == Categories.TREE && it.command() == Commands.Tree.DELETE_NODE
+        }, "the union keeps the visible window")
 
         pin.value = null
         val unpinned = sink.frame()

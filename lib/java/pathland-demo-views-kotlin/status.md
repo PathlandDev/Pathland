@@ -81,9 +81,10 @@ It owns the app-driven music player and the small sponsored-proxy ad app.
   **Keyboard library navigation (ADR-0018)** — the library uses the shared
   `LazySelection` component: one roving `FOCUS` tab stop on the service's
   ephemeral `focusedIndex`; ↑/↓/Home/End move it, Enter/tap play, Space toggles
-  playback. Selection never requests native focus while the list is unfocused,
-  so scrolling/clamping cannot steal focus; tapping a row selects and focuses it
-  synchronously before playback. Loaded and skeleton rows share the component's
+  playback. Scrolling never changes the selection; a keyboard selection change
+  reveals the selected row (the engine scrolls the lazy window to it and the
+  row receives focus); tapping a row selects and focuses it synchronously before
+  playback. Loaded and skeleton rows share the component's
   wrapper; placeholder rows are keyboard-focusable too. The selected row uses a
   blue background while the list is focused and a neutral gray background while
   it is not; text stays black when unfocused. Every row keeps a stable leading

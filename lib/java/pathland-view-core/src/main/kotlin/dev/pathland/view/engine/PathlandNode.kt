@@ -59,6 +59,8 @@ class PathlandNode(
     @JvmField var focusInput: Consumer<Boolean>? = null
     /** A declarative focus request: true asks the renderer to focus this node. */
     @JvmField var focusBinding: Signal<Boolean>? = null
+    /** One-shot `META::SCROLL_TO_ITEM` request (absolute item index). */
+    @JvmField var scrollToItem: Int? = null
     /** Receives `KEY_DOWN` for a node that declared the `KEY_DOWN` listener bit. */
     @JvmField var keyInput: KeyInput? = null
     @JvmField var dateInput: DateInput? = null

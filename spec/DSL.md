@@ -565,8 +565,9 @@ Rules:
 - The DSL sets `EVENT_LISTENERS` bit 10 (`VISIBLE_RANGE`) and routes the event
   to the engine's internal window; the author does not manage a window signal.
 - The engine may prefetch a bounded, directional margin around the visible
-  range based on the report velocity; the author does not configure overscan.
-  A final range report at the end of a scroll returns to the small base margin.
+  range. The base margin scales with the visible range, the engine grows a
+  learned margin when a report outruns the emitted window, and contained/final
+  reports relax it. The author does not configure overscan.
 - The engine reconciles window children by absolute index, or by an optional
   `key` extractor (`ForEach(items, key = { it.id })`); without a key, identity
   is the absolute index.
@@ -589,9 +590,13 @@ Rules:
 - Selection: all four lazy containers accept an optional `LazySelection`
   (`selectedIndex` + `focusState` + activation/key callbacks). It supplies one
   roving tab stop, tap-to-select, arrow/Home/End/Enter navigation, and
-  focused-item pinning. `focusState` gates `META::SET_FOCUS`, so a scroll-driven
-  selection clamp never steals focus; while unfocused, the clamp keeps the tab
-  stop on a visible item. A selection cannot be combined with an explicit `pin`.
+  focused-item pinning. Scrolling never changes the app-owned `selectedIndex`;
+  the selected row stays pinned (including while the container is unfocused).
+  `focusState` gates `META::SET_FOCUS`. A keyboard selection change requests
+  focus for the selected row; if the target is outside the emitted window the
+  engine jumps the window to it and emits `META::SCROLL_TO_ITEM` so renderers
+  reveal it without materializing the rows in between. A selection cannot be
+  combined with an explicit `pin`.
   Stack navigation is 1D along its axis; grid navigation moves by one row or
   column and stops at edges. Home/End select the first/last item.
 - `LazyVGrid`/`LazyHGrid` use the same data-source window with a **row** or

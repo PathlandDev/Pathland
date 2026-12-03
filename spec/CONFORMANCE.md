@@ -256,6 +256,19 @@ All multi-byte fields little-endian. `A`/`B`/`C` may carry `f32` bit patterns.
 - `00 00 00 00` B = focused = 0 (clear)
 - `00 00 00 00` C = 0
 
+### 47. META:SCROLL_TO_ITEM (lazy=5, item=42, alignment=nearest)
+
+```
+04 0a 00 00 05 00 00 00 2a 00 00 00 00 00 00 00
+```
+
+- `04` category = META
+- `0a` command = SCROLL_TO_ITEM (guest → host: reveal a lazy item)
+- `00 00` flags = 0
+- `05 00 00 00` A = lazy container node id = 5
+- `2a 00 00 00` B = absolute item index = 42
+- `00 00 00 00` C = alignment = 0 (nearest; 1=start, 2=center, 3=end)
+
 > Heartbeat scope: `META::PING`/`META::PONG` are **network batch transport only**
 > (see [OPCODE.md §Transport heartbeat](./OPCODE.md#transport-heartbeat)). A
 > shared-memory ring consumer MUST NOT emit, expect, or relay them; they carry no

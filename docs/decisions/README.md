@@ -27,6 +27,7 @@ additional mandatory behavior or replace either source of truth.
 | [0016](0016-async-paged-data-sources.md) | Framework-neutral async and paged data sources for lists | Proposed |
 | [0017](0017-visible-range-coalescing.md) | Latest-wins coalescing of lazy visible-range reports | Proposed |
 | [0018](0018-app-driven-focus-requests.md) | App-driven focus requests for keyboard navigation | Accepted |
+| [0020](0020-lazy-scroll-to-item-reveal.md) | Scroll-to-item reveal for lazy containers | Accepted |
 
 ## Conventions
 

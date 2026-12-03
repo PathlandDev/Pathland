@@ -294,6 +294,7 @@ fn emit_manifest() -> String {
         ("RESET_THEME", meta::RESET_THEME),
         ("SET_WINDOW_METADATA", meta::SET_WINDOW_METADATA),
         ("SET_FOCUS", meta::SET_FOCUS),
+        ("SCROLL_TO_ITEM", meta::SCROLL_TO_ITEM),
     ] {
         row(&mut out, "command", "Meta", name, &hex_u8(value));
     }
