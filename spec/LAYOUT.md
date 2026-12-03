@@ -250,23 +250,22 @@ container.
   a large scrollbar jump cannot force an unbounded window. The application may
   still emit a larger window.
 
-**Focused-row pinning (ADR-0014/ADR-0018).** A lazy container MAY carry an
-application-supplied pinned index. The emitted window is the contiguous union
-of the visible window and the pinned index; the pinned row stays materialized
-while the window slides so a focused native element is not deleted and
-recreated. The pin does not change the visible-range window or the scroll
-offset. Because the union is contiguous, apps MUST bound the pin so a far-away
-pin cannot force an O(gap) emission. The DSL's `LazySelection` keeps the selected
-row pinned even while the container is unfocused; an app that scrolls far from a
-selection should bound or clear it. Clearing the pin returns the window to the
-visible range.
+**Row pinning (ADR-0014/ADR-0018/ADR-0022).** A lazy container MAY carry an
+application-supplied pinned index. When the pin lies within one window span of
+the visible window, the emitted window is the contiguous union of the visible
+window and the pinned unit; the pinned row stays materialized while the window
+slides so a focused native element is not deleted and recreated. A farther pin
+is ignored. The pin does not change the visible-range window or the scroll
+offset. The union is contiguous, so the engine bounds the honored pin rather
+than allowing an O(gap) emission. The DSL's `LazySelection` does **not**
+auto-pin: the selected row is materialized only while the emitted window covers
+it. Clearing the pin returns the window to the visible range.
 
-For a lazy grid, the pin is the **unit** (row/column) containing the selected
-item: VGrid `item / columns`, HGrid `item / rows`. The DSL's `LazySelection`
-performs that conversion and unions the selected unit into the window. A
-keyboard reveal emits `META::SCROLL_TO_ITEM`; when the target is outside the
-emitted window the engine also jumps the window to the target, so the gap is not
-materialized.
+For a lazy grid, a pinned item maps to the **unit** (row/column) containing it:
+VGrid `item / columns`, HGrid `item / rows`; the same one-span bound applies to
+the unit. A keyboard reveal emits `META::SCROLL_TO_ITEM`; when the target is
+outside the emitted window the engine also jumps the window to the target, so
+the gap is not materialized.
 
 **Variable item extents.** A lazy **stack** (not a grid) MAY carry
 `ITEM_EXTENTS` (`0x0025`, LIST of F32), `FIRST_ITEM_OFFSET` (`0x0026`, F32), and

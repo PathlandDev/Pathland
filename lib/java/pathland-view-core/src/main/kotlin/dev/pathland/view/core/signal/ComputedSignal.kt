@@ -15,8 +15,10 @@ internal class ComputedSignal<T>(
 ) : ReactiveNode(null), Signal<T> {
 
     private var cachedValue: T? = null
+    private var disposed = false
 
     override fun get(): T {
+        check(!disposed) { "computed signal was disposed" }
         if (ReactiveContext.contains(this)) {
             throw IllegalStateException(
                 "Circular signal dependency: computed '${describe()}' depends on itself",
@@ -29,6 +31,14 @@ internal class ComputedSignal<T>(
         recordDependency()
         @Suppress("UNCHECKED_CAST")
         return cachedValue as T
+    }
+
+    /** Detach from the reactive graph so a render-owned computed can be collected. */
+    fun dispose() {
+        if (disposed) return
+        disposed = true
+        dirty = false
+        resetProducers()
     }
 
     fun evaluateIfDirty() {

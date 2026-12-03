@@ -24,6 +24,7 @@ import dev.pathland.view.core.signal.ConstantSignal
 import dev.pathland.view.core.signal.EffectOptions
 import dev.pathland.view.core.signal.EffectRef
 import dev.pathland.view.core.signal.Signal
+import dev.pathland.view.core.signal.SignalScope
 import dev.pathland.view.core.signal.Signals
 import dev.pathland.view.core.signal.Tracked
 import dev.pathland.view.core.signal.WritableSignal
@@ -98,7 +99,18 @@ class Emitter {
             parent.addRenderingChild(slot)
         }
         val tracked = Signals.tracked(
-            { renderSlot(slot) },
+            {
+                val previous = slot.renderScope
+                val scope = SignalScope()
+                slot.renderScope = scope
+                try {
+                    SignalScope.with(scope) { renderSlot(slot) }
+                } finally {
+                    // The old node tree is about to be reconciled away; its
+                    // per-render computed signals/effects are no longer needed.
+                    previous?.dispose()
+                }
+            },
             { fresh -> reconcileSlot(slot, fresh) },
         )
         slot.tracked = tracked
@@ -420,6 +432,8 @@ class Emitter {
             bindings.remove(tracked)
             tracked.destroy()
         }
+        slot.renderScope?.dispose()
+        slot.renderScope = null
     }
 
     private fun destroySlotBindings(slot: ViewSlot) {

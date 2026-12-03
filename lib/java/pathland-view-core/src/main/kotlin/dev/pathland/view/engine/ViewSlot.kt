@@ -4,6 +4,7 @@ import dev.pathland.view.core.Environment
 import dev.pathland.view.core.EnvironmentValues
 import dev.pathland.view.core.View
 import dev.pathland.view.core.signal.EffectRef
+import dev.pathland.view.core.signal.SignalScope
 import dev.pathland.view.core.signal.Tracked
 import java.util.ArrayList
 
@@ -27,6 +28,8 @@ internal class ViewSlot(
     @JvmField var nodeParent: PathlandNode? = null
     @JvmField var nodeIndex: Int = -1
     @JvmField var tracked: Tracked<PathlandNode>? = null
+    /** Reactive nodes created by the last render pass (disposed per render/slot). */
+    @JvmField var renderScope: SignalScope? = null
     @JvmField val bindings: MutableList<EffectRef> = ArrayList()
     @JvmField var oldNodeHint: PathlandNode? = null
 

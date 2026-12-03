@@ -10,7 +10,7 @@
 A windowed lazy stack/grid emits only the visible window plus a prefetch margin.
 Keyboard navigation can move the selection outside that window (End, Home, a
 large arrow jump, or a programmatic focus move). Without a reveal mechanism the
-selected row is not materialized, and ADR-0014's focused-row pinning would union
+selected row is not materialized, and ADR-0014's row pinning would union
 the whole gap between the viewport and the target — an O(gap) emission that can
 be thousands of rows.
 
@@ -28,8 +28,10 @@ that is surprising and is removed by this decision.
 
 ## Decision
 
-- Scrolling never changes the app-owned `selectedIndex`. The selected row stays
-  pinned (including while unfocused) unless the app bounds/clears it.
+- Scrolling never changes the app-owned `selectedIndex`. The selected row is
+  materialized only while the emitted window covers it; offscreen it unmounts
+  and returns selected when scrolled back (refined by
+  [ADR-0022](0022-bounded-lazy-selection-materialization.md)).
 - Add `META::SCROLL_TO_ITEM` (guest → host, command `0x0A`): `A` = lazy
   container node id, `B` = absolute item index, `C` = alignment (`0` nearest,
   `1` start, `2` center, `3` end). The renderer computes the item's virtual
@@ -78,9 +80,8 @@ reveal, `spec/DSL.md` §Virtualized lists, and `spec/LAYOUT.md` §Virtual extent
 - One new META command (`0x0A`) and manifest/JVM/Rust/TS constants.
 - JVM engine + DOM client implement reveal first; GTK parity remains part of the
   existing focus/SET_FOCUS follow-up (Qt was removed by ADR-0021).
-- The unfocused-browsing case still pins a far selection (app-bounded), which
-  can emit an O(gap) window; this decision only removes the gap for a keyboard
-  reveal.
+- Selection no longer pins a far offscreen row; explicit app pins are bounded
+  to the current window/margin ([ADR-0022](0022-bounded-lazy-selection-materialization.md)).
 - Focus reveal for near rows now waits for the batch's padding refresh; tests
   must cover the order.
 
@@ -91,4 +92,6 @@ reveal, `spec/DSL.md` §Virtualized lists, and `spec/LAYOUT.md` §Virtual extent
 - Reveal/focus: [EVENTS.md §Focus reveal](../../spec/EVENTS.md#focus-reveal).
 - Command: [OPCODE.md §META](../../spec/OPCODE.md#meta-0x04).
 - Related decisions: [ADR-0014](0014-virtualized-lazy-stacks.md),
-  [ADR-0018](0018-app-driven-focus-requests.md).
+  [ADR-0018](0018-app-driven-focus-requests.md), and
+  [ADR-0022](0022-bounded-lazy-selection-materialization.md) (refines the
+  selection materialization policy).

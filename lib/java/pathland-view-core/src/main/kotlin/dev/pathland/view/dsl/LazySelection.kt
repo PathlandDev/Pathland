@@ -1,9 +1,12 @@
 package dev.pathland.view.dsl
 
+import dev.pathland.view.core.Environment
 import dev.pathland.view.core.Keys
 import dev.pathland.view.core.View
+import dev.pathland.view.core.signal.Signals
 import dev.pathland.view.core.signal.WritableSignal
 import dev.pathland.view.engine.KeyEvent
+import dev.pathland.view.engine.PathlandNode
 
 /** The navigation shape of a lazy container using [LazySelection]. */
 internal enum class LazySelectionKind { STACK, GRID }
@@ -22,9 +25,11 @@ internal data class LazySelectionGeometry(
  *
  * The app supplies the selected item index and the native focus flag (hoisted so
  * it survives `ViewThatFits` swaps). The component supplies the roving tab stop,
- * tap-to-select, arrow/Home/End/Enter navigation, focused-item pinning, and
- * keyboard reveal requests. It emits the existing focus/key opcodes; scrolling
- * a selection into view uses `META::SCROLL_TO_ITEM`.
+ * tap-to-select, arrow/Home/End/Enter navigation, and keyboard reveal requests.
+ * Selection does not auto-pin an offscreen row: the lazy window materializes it
+ * only while the window covers it, so scrolling never emits an O(gap) prefix.
+ * It emits the existing focus/key opcodes; scrolling a selection into view uses
+ * `META::SCROLL_TO_ITEM`.
  *
  * `selectedIndex` is an item index, including for grids. Grid geometry is
  * supplied by the lazy container, so the same object works for stacks and grids.
@@ -53,43 +58,35 @@ class LazySelection(
         content: View,
         geometry: LazySelectionGeometry,
         itemCount: Int,
-    ): View {
-        val selected = computed { selectedIndex.get() == index }
-        val isSelected = selected.get()
-        val requestFocus = computed { focusState.get() && selectedIndex.get() == index }
-        val tapAction = onTap
-        val keyAction = onKeyDown
-
-        var row: View = content
-            .focusable(isSelected)
-            .focused(requestFocus)
-            .onKeyDown { key -> handleKey(index, key, geometry, itemCount, keyAction) }
-            .onTapGesture {
-                selectedIndex.set(index)
-                focusState.set(true)
-                tapAction?.invoke(index)
-            }
-        if (isSelected) {
-            row = row.onFocusChanged { gained ->
-                if (gained) {
-                    focusState.set(true)
+    ): View = object : View {
+        override fun renderNode(env: Environment): PathlandNode {
+            // Reads are direct so the row's render computation (owned by its
+            // render scope) re-runs on selection/focus changes; no per-row
+            // computed signal is left rooted in the long-lived app signals.
+            val isSelected = selectedIndex.get() == index
+            val requestFocus = focusState.get() && selectedIndex.get() == index
+            val tapAction = onTap
+            val keyAction = onKeyDown
+            var row: View = content
+                .focusable(isSelected)
+                .focused(Signals.constant(requestFocus))
+                .onKeyDown { key -> handleKey(index, key, geometry, itemCount, keyAction) }
+                .onTapGesture {
                     selectedIndex.set(index)
-                } else if (selectedIndex.get() == index) {
-                    focusState.set(false)
+                    focusState.set(true)
+                    tapAction?.invoke(index)
+                }
+            if (isSelected) {
+                row = row.onFocusChanged { gained ->
+                    if (gained) {
+                        focusState.set(true)
+                        selectedIndex.set(index)
+                    } else if (selectedIndex.get() == index) {
+                        focusState.set(false)
+                    }
                 }
             }
-        }
-        return row
-    }
-
-    /** The lazy-window unit that must stay mounted for [index]. */
-    internal fun pinUnit(index: Int, itemCount: Int, geometry: LazySelectionGeometry): Int? {
-        if (itemCount <= 0) return null
-        val selected = index.coerceIn(0, itemCount - 1)
-        return if (geometry.kind == LazySelectionKind.GRID) {
-            selected / geometry.tracks.coerceAtLeast(1)
-        } else {
-            selected
+            return row.renderNode(env)
         }
     }
 

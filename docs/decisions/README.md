@@ -29,6 +29,8 @@ additional mandatory behavior or replace either source of truth.
 | [0018](0018-app-driven-focus-requests.md) | App-driven focus requests for keyboard navigation | Accepted |
 | [0020](0020-lazy-scroll-to-item-reveal.md) | Scroll-to-item reveal for lazy containers | Accepted |
 | [0021](0021-single-desktop-renderer-gtk.md) | GTK as the single desktop renderer; Apple and Windows deferred | Accepted |
+| [0022](0022-bounded-lazy-selection-materialization.md) | Bounded lazy selection materialization | Proposed |
+| [0023](0023-render-scoped-signal-lifetime.md) | Render-scoped reactive signal lifetime | Proposed |
 
 ## Conventions
 

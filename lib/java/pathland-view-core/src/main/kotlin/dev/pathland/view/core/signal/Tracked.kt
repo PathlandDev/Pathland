@@ -7,11 +7,13 @@ package dev.pathland.view.core.signal
 class Tracked<T> internal constructor(
     private val initial: T,
     private val effect: EffectRef,
+    internal val computed: ComputedSignal<*>,
 ) : EffectRef {
     /** The value produced by the synchronous first run. */
     fun initial(): T = initial
 
     override fun destroy() {
         effect.destroy()
+        computed.dispose()
     }
 }

@@ -86,9 +86,12 @@ build) carries no JNA.
 - **Tests**: `pathland-view-core` owns the signal/state and Kotlin DSL tests
   (which exercise the emitter end-to-end); `pathland-core` owns the
   protocol-manifest, frame-codec, and Markdown tests. `LazySelectionTest`
-  covers focus gating, tap/focus ordering, pinning, keyboard scroll-to-item
-  reveal, 1D/2D navigation, concrete grid tracks, adaptive-grid rejection, and
-  the selection/pin conflict for all four lazy containers. `ListTest` covers the composite rows, style
+  covers focus gating, tap/focus ordering, bounded pinning, keyboard
+  scroll-to-item reveal, 1D/2D navigation, concrete grid tracks, adaptive-grid
+  rejection, and the selection/pin conflict for all four lazy containers.
+  `LazyRenderLifetimeTest`/`SignalScopeTest` cover render-scoped computed/effect
+  disposal and bounded producer consumers under a long lazy scroll.
+  `ListTest` covers the composite rows, style
   scoping, tokenized chrome (incl. dark-mode tokens), and lazy extent overhead.
 
 ## Authoring DSL (`dev.pathland.view.dsl`)
@@ -139,18 +142,24 @@ build) carries no JNA.
   exposes `focusInputs`/`keyInputs`; `InputDispatcher` routes `FOCUS_CHANGED`
   and `KEY_DOWN`; the emitter emits `META::SET_FOCUS` for `.focused(...)` after
   the target's tree/property deltas and emits a clear when the binding becomes
-  false. `LazyVStack`/`LazyHStack` accept a pinned index (contiguous window
-  union) and an `onVisibleRange` hook for app-side policy. A keyboard selection
-  change whose target leaves the emitted window jumps the window to it and emits
-  `META::SCROLL_TO_ITEM`, so renderers reveal the row without materializing the
-  gap.
+  false. `LazyVStack`/`LazyHStack` accept an explicit pinned index, honored only
+  within the current window or one window span, and an `onVisibleRange` hook for
+  app-side policy. Selection does not auto-pin an offscreen row. A keyboard
+  selection change whose target leaves the emitted window jumps the window to it
+  and emits `META::SCROLL_TO_ITEM`, so renderers reveal the row without
+  materializing the gap.
 - **`LazySelection`**: all four lazy containers accept an app-owned
   `selectedIndex` + `focusState`; the DSL supplies a roving tab stop,
-  tap-to-select, 1D/2D arrow + Home/End + Enter navigation, focused-item pinning,
-  keyboard `SCROLL_TO_ITEM` reveal, and `SET_FOCUS` gating. Scrolling never
-  changes `selectedIndex`. Lazy grids map the
+  tap-to-select, 1D/2D arrow + Home/End + Enter navigation, keyboard
+  `SCROLL_TO_ITEM` reveal, and `SET_FOCUS` gating. Scrolling never changes
+  `selectedIndex`; the selected row is materialized only while the emitted
+  window covers it and returns selected when scrolled back. Lazy grids map the
   selected item to its window unit and stop at row/column edges; adaptive grid
   tracks reject selection until a concrete track count is available.
+- **Render-scoped signal lifetime (ADR-0023)**: each `ViewSlot` owns a
+  `SignalScope`; `Signals.computed`/`effect` register with the current render,
+  and `Tracked`/`ComputedSignal` dispose on slot destruction or the next render.
+  Per-row computed/effect graphs are not retained in long-lived app signals.
 - **Persisted state**: `Component` base class + `val count by state(0)`
   (auto-keyed by property name) or `state(0, "key")`; a `mutableState(0)` signal
   form for two-way controls.
@@ -188,9 +197,9 @@ build) carries no JNA.
   `VISIBLE_RANGE` report: a viewport-scaled base margin, one report interval plus
   a latency allowance ahead, and a learned margin that grows when a report
   outruns the emitted window and relaxes on contained/final reports (ADR-0015);
-  the author does not configure overscan. Focused-row
-  pinning is implemented on the JVM/web path (issue #204); Rust DSL parity
-  remains a follow-up (Qt was removed by ADR-0021).
+  the author does not configure overscan. Selected-row materialization is
+  bounded (ADR-0022); Rust DSL focus/key parity remains a follow-up (Qt was
+  removed by ADR-0021).
 
 ## Package boundary
 
