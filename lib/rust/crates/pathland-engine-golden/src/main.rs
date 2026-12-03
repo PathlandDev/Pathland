@@ -228,7 +228,7 @@ fn lazy_window_mount() -> Scenario {
         pathland_core::property_id::EVENT_LISTENERS,
         1 << 10,
     );
-    for i in 0..22 {
+    for i in 0..30 {
         let mut row = text_node(&format!("item-{i}"));
         row.properties
             .insert(pathland_core::property_id::HEIGHT, 44.0f32.to_bits());

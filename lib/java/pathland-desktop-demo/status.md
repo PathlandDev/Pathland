@@ -4,8 +4,7 @@
 
 Runs the shared Kotlin `MusicPlayerView` (`dev.pathland.demo.music` from
 `pathland-demo-views-kotlin`) under the **native GTK4 renderer**
-(`libpathland_gtk`, `dev.pathland.demo.gtk.GtkHost`) or the **Qt Quick renderer**
-(`libpathland_qt`, `dev.pathland.demo.qt.QtHost`) — the cross-language,
+(`libpathland_gtk`, `dev.pathland.demo.gtk.GtkHost`) — the cross-language,
 shared-renderer story. Protocol contract: `spec/`.
 
 ## How it works
@@ -14,7 +13,7 @@ shared-renderer story. Protocol contract: `spec/`.
   `libpathland_core` shared ring (`RingOpcodeSink` from `pathland-native-core`,
   **zero-copy**).
 - The in-process renderer pumps the same ring in place
-  (`pathland_gtk_run_ring` / `pathland_qt_run_ring`); no
+  (`pathland_gtk_run_ring`); no
   `pathland-view-native` host is involved.
 - Native inputs round-trip as `EVENT` opcodes that the host drains
   (`pathland_core_drain_events`) and dispatches into the app's bindings via the
@@ -34,9 +33,6 @@ shared-renderer story. Protocol contract: `spec/`.
 - **`GtkRendererNative`** — JNA binding to `libpathland_gtk`
   (`pathland_gtk_run_ring` + `pathland_gtk_set_asset_root`); library resolved
   from `pathland.gtk.lib` or `java.library.path`.
-- **`QtRendererNative`** — JNA binding to `libpathland_qt`
-  (`pathland_qt_run_ring` + `pathland_qt_set_asset_root`); library resolved
-  from `pathland.qt.lib` or `java.library.path`.
 - **`RingEventReader`** (shared, `dev.pathland.demo.desktop`) — decodes raw ring
   `EVENT` opcodes into `dev.pathland.core.transport.Event`, resolving
   `TEXT_CHANGED`/`NAVIGATE` strings from the shared host → guest event arena
@@ -44,8 +40,6 @@ shared-renderer story. Protocol contract: `spec/`.
   sink, so the `ViewThatFits` slot swaps to its wide candidate).
 - **`GtkHost`** (`main`) — Java host; mounts the Apple Music-style player,
   extracts the demo assets, runs GTK (1180×800), drains and dispatches events.
-- **`QtHost`** (`main`) — Kotlin host; mounts the player, extracts the demo
-  assets, runs Qt Quick, drains and dispatches events.
 - The `Emitter` sets `BINDING_ID` on bound controls for `RingOpcodeSink`s (the
   GTK renderer gates `TEXT_CHANGED`/`VALUE_CHANGED` on it).
 
@@ -56,14 +50,13 @@ shared-renderer story. Protocol contract: `spec/`.
 - The GTK renderer's `attach_control_events` covers `TOGGLE`/`SLIDER`/
   `TEXT_FIELD`/`PICKER` only: `DATE_PICKER`, `STEPPER`, `COLOR_PICKER`, and
   `TEXT_EDITOR` render but do not (yet) emit events under GTK.
-- Qt6 dev libraries are required to build/run the Qt renderer.
-- macOS requires `-XstartOnFirstThread` for both hosts.
+- macOS requires `-XstartOnFirstThread` for the GTK host.
 - No automated GUI test (headless renderer tests live in the Rust crates).
-- `RingEventReader` decodes `VISIBLE_RANGE` (0x15); both GTK and Qt lazy-stack
-  windowing are wired.
+- `RingEventReader` decodes `VISIBLE_RANGE` (0x15); GTK lazy-stack windowing is
+  wired.
 
 ## Verified by
 
-`mvn test -pl pathland-desktop-demo` — `RingEventReaderTest` (headless, no GTK/Qt;
+`mvn test -pl pathland-desktop-demo` — `RingEventReaderTest` (headless, no GTK;
 pointer/value/date/text/navigate/media/fit decoding and bounds behaviour).
-Manual: `scripts/run-java-gtk-demo.sh` and `scripts/run-java-qt-demo.sh`.
+Manual: `scripts/run-java-gtk-demo.sh`.

@@ -2,15 +2,15 @@
 
 **Last updated:** November 26, 2026
 
-The **toolkit-free renderer core shared by every Pathland renderer** (GTK4, Qt,
+The **toolkit-free renderer core shared by every Pathland renderer** (GTK4, HTML, DOM,
 …): opcode-frame decode into a retained native-element description
 (`RenderTree` / `HostNode`) plus the design-token resolution contract
 (spec/TOKENS.md). Protocol contract: `spec/`. This crate touches **no toolkit**
-(no GTK, no Qt) — it is pure protocol + tokens.
+(no GUI toolkit) — it is pure protocol + tokens.
 
 ## Implemented
 
-- **Window metadata decode**: `RenderTree` stores `META::SET_WINDOW_METADATA` (`WindowMeta`), shared by the GTK/Qt renderers; empty strings clear fields.
+- **Window metadata decode**: `RenderTree` stores `META::SET_WINDOW_METADATA` (`WindowMeta`), shared by the desktop and web renderers; empty strings clear fields.
 
 - **`RenderTree` / `HostNode`** (extracted from `pathland-render-gtk`'s
   `host.rs`, which was already GTK-free):
@@ -55,7 +55,6 @@ The **toolkit-free renderer core shared by every Pathland renderer** (GTK4, Qt,
 
 - `pathland-render-gtk` (decode + token resolution; the GTK-specific
   `tokens.rs` GTK theme-color enrichment stays in that crate).
-- `pathland-render-qt` (planned).
 - `pathland-view-native` and `pathland-core-transport` dev-tests (decode a
   frame into a `RenderTree` without pulling in a toolkit).
 

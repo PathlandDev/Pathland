@@ -846,7 +846,7 @@ mod tests {
     }
 
     /// `LIST` (`FIT_QUERY`) and `SET_DATE` decode into the shared tree, so the
-    /// Qt renderer can measure a fit slot and format a date (spec/PRIMITIVES.md).
+    /// renderer can measure a fit slot and format a date (spec/PRIMITIVES.md).
     #[test]
     fn decodes_list_and_date_values() {
         // The ring arena entry is `[u32 byteLen][payload]` (Guest::alloc); a

@@ -93,7 +93,7 @@ alternatives is recorded here, not inferred from historical code.
 - Adds one `META` command and a canonical key-code contract across language
   bindings, with the usual manifest, conformance, spec, and status updates.
 - Requires the JVM engine, Rust core, DOM client, and HTML renderers to agree on
-  focusability and key delivery; GTK and Qt parity are follow-ups.
+  focusability and key delivery; GTK parity is a follow-up (Qt was removed by ADR-0021).
 - Lazy stacks gain an app-supplied pin and a bounded union policy. Without the
   bound, pinning a far-away row emits the whole O(gap) window.
 - Focus clear is part of the request contract; a binding that becomes false must

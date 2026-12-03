@@ -48,6 +48,11 @@ class LazySelectionTest {
             it.category() == Categories.PARAMETER && it.command() == Commands.Parameter.SET_TEXT
         }.map { frame.stringAt(it.b()) }
 
+    private fun scrollOps(frame: ProtocolFrame) =
+        frame.opcodes().filter {
+            it.category() == Categories.META && it.command() == Commands.Meta.SCROLL_TO_ITEM
+        }
+
     private fun key(dispatcher: InputDispatcher, id: Int, code: Int) {
         dispatcher.dispatch(Event.keyDown(id, code, 0, 0))
     }
@@ -103,8 +108,131 @@ class LazySelectionTest {
         focus.value = false
         selected.value = 0
         mounted.result.visibleRanges()[mounted.result.rootId()]!!.onVisibleRange(10, 5)
-        assertEquals(10, selected.value)
-        assertTrue(focusOps(mounted.sink.frame()).isEmpty(), "unfocused clamp does not focus")
+        assertEquals(0, selected.value, "scrolling does not change the selection")
+        assertTrue(focusOps(mounted.sink.frame()).isEmpty(), "unfocused scroll does not focus")
+    }
+
+    @Test
+    fun keyboardSelectionBeyondTheWindowScrollsInsteadOfMaterializingTheGap() {
+        val selected = signal(0)
+        val focus = signal(true)
+        val mounted = mount(
+            LazyVStack(
+                spacing = 0f,
+                selection = LazySelection(selected, focus),
+            ) {
+                ForEach((0 until 100).toList(), itemExtent = 20f) { _, index ->
+                    Text("$index")
+                }
+            },
+        )
+        val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        mounted.sink.frame()
+
+        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.END)
+        assertEquals(99, selected.value)
+
+        val frame = mounted.sink.frame()
+        val scroll = scrollOps(frame).single()
+        assertEquals(mounted.result.rootId(), scroll.a(), "scroll target is the lazy container")
+        assertEquals(99, scroll.b(), "scroll target index")
+        val firstIndex = frame.opcodes().first {
+            it.category() == Categories.PARAMETER &&
+                it.command() == Commands.Parameter.SET_PROPERTY &&
+                (it.b() and 0xffff) == Properties.FIRST_ITEM_INDEX
+        }.c()
+        assertTrue(firstIndex >= 50, "the window jumps to the target, first=$firstIndex")
+        val targetId = frame.opcodes().first {
+            it.category() == Categories.PARAMETER &&
+                it.command() == Commands.Parameter.SET_TEXT &&
+                frame.stringAt(it.b()) == "99"
+        }.a()
+        assertEquals(targetId, focusedId(frame), "the target row is focused")
+    }
+
+    @Test
+    fun keyboardSelectionInsideTheWindowDoesNotRequestAScroll() {
+        val selected = signal(0)
+        val focus = signal(true)
+        val mounted = mount(
+            LazyVStack(
+                spacing = 0f,
+                selection = LazySelection(selected, focus),
+            ) {
+                ForEach((0 until 100).toList(), itemExtent = 20f) { _, index ->
+                    Text("$index")
+                }
+            },
+        )
+        val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        mounted.sink.frame()
+
+        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.ARROW_DOWN)
+        assertEquals(1, selected.value)
+        val frame = mounted.sink.frame()
+        assertTrue(scrollOps(frame).isEmpty(), "a nearby selection uses focus reveal, not a scroll command")
+    }
+
+    @Test
+    fun twoFarKeyboardJumpsReconcileWithoutDuplicateIds() {
+        val selected = signal(0)
+        val focus = signal(true)
+        val mounted = mount(
+            LazyVStack(
+                spacing = 0f,
+                selection = LazySelection(selected, focus),
+            ) {
+                ForEach((0 until 1000).toList(), itemExtent = 20f) { _, index ->
+                    Text("$index")
+                }
+            },
+        )
+        val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        mounted.sink.frame()
+
+        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.END)
+        assertEquals(999, selected.value)
+        val endFrame = mounted.sink.frame()
+        val endFocus = focusedId(endFrame)!!
+
+        // A second far jump must not reconcile a partially assigned tree.
+        key(dispatcher, endFocus, Keys.HOME)
+        assertEquals(0, selected.value)
+        val homeFrame = mounted.sink.frame()
+        assertEquals(0, scrollOps(homeFrame).single().b())
+        assertTrue(focusedId(homeFrame) != endFocus, "focus returns to the top row")
+    }
+
+    @Test
+    fun gridKeyboardEndScrollsToTheSelectedCell() {
+        val selected = signal(0)
+        val focus = signal(true)
+        val mounted = mount(
+            LazyVGrid(
+                columns = 3,
+                selection = LazySelection(selected, focus),
+            ) {
+                ForEach((0 until 100).toList(), itemExtent = 20f) { _, index ->
+                    Text("$index")
+                }
+            },
+        )
+        val dispatcher = InputDispatcher(mounted.result, signal("/"))
+        mounted.sink.frame()
+
+        key(dispatcher, focusedId(mounted.sink.frame())!!, Keys.END)
+        assertEquals(99, selected.value)
+
+        val frame = mounted.sink.frame()
+        val scroll = scrollOps(frame).single()
+        assertEquals(mounted.result.rootId(), scroll.a(), "scroll target is the lazy grid")
+        assertEquals(99, scroll.b(), "scroll target item")
+        val targetId = frame.opcodes().first {
+            it.category() == Categories.PARAMETER &&
+                it.command() == Commands.Parameter.SET_TEXT &&
+                frame.stringAt(it.b()) == "99"
+        }.a()
+        assertEquals(targetId, focusedId(frame), "the target cell is focused")
     }
 
     @Test
@@ -163,8 +291,8 @@ class LazySelectionTest {
         focus.value = false
         selected.value = 0
         mounted.result.visibleRanges()[mounted.result.rootId()]!!.onVisibleRange(10, 2)
-        assertEquals(30, selected.value)
-        assertTrue(focusOps(mounted.sink.frame()).isEmpty(), "unfocused grid clamp does not focus")
+        assertEquals(0, selected.value, "scrolling does not change the selection")
+        assertTrue(focusOps(mounted.sink.frame()).isEmpty(), "unfocused scroll does not focus")
 
         val pinned = mount(
             LazyVGrid(
@@ -214,8 +342,8 @@ class LazySelectionTest {
         focus.value = false
         selected.value = 0
         mounted.result.visibleRanges()[mounted.result.rootId()]!!.onVisibleRange(5, 2)
-        assertEquals(10, selected.value)
-        assertTrue(focusOps(mounted.sink.frame()).isEmpty(), "unfocused grid clamp does not focus")
+        assertEquals(0, selected.value, "scrolling does not change the selection")
+        assertTrue(focusOps(mounted.sink.frame()).isEmpty(), "unfocused scroll does not focus")
     }
 
     @Test

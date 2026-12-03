@@ -4,7 +4,6 @@ import dev.pathland.view.core.Keys
 import dev.pathland.view.core.View
 import dev.pathland.view.core.signal.WritableSignal
 import dev.pathland.view.engine.KeyEvent
-import kotlin.math.min
 
 /** The navigation shape of a lazy container using [LazySelection]. */
 internal enum class LazySelectionKind { STACK, GRID }
@@ -23,9 +22,9 @@ internal data class LazySelectionGeometry(
  *
  * The app supplies the selected item index and the native focus flag (hoisted so
  * it survives `ViewThatFits` swaps). The component supplies the roving tab stop,
- * tap-to-select, arrow/Home/End/Enter navigation, focused-item pinning, and the
- * unfocused-list visible-range clamp. It emits the existing focus/key opcodes;
- * no new protocol surface is involved.
+ * tap-to-select, arrow/Home/End/Enter navigation, focused-item pinning, and
+ * keyboard reveal requests. It emits the existing focus/key opcodes; scrolling
+ * a selection into view uses `META::SCROLL_TO_ITEM`.
  *
  * `selectedIndex` is an item index, including for grids. Grid geometry is
  * supplied by the lazy container, so the same object works for stacks and grids.
@@ -39,6 +38,15 @@ class LazySelection(
     /** Handles keys not consumed by navigation or Enter; return true to consume. */
     val onKeyDown: ((Int, KeyEvent) -> Boolean)? = null,
 ) {
+
+    /** One-shot keyboard reveal request consumed by the lazy container. */
+    private var revealPending: Int? = null
+
+    internal fun consumeReveal(): Int? {
+        val pending = revealPending
+        revealPending = null
+        return pending
+    }
 
     internal fun decorate(
         index: Int,
@@ -85,26 +93,6 @@ class LazySelection(
         }
     }
 
-    /**
-     * While the container is not focused, keep the roving tab stop on a visible
-     * item. Grid reports are in window units; convert them to item indices.
-     */
-    internal fun clampVisible(
-        firstUnit: Int,
-        visibleUnits: Int,
-        itemCount: Int,
-        geometry: LazySelectionGeometry,
-    ) {
-        if (itemCount <= 0 || visibleUnits <= 0 || focusState.get()) return
-        val tracks = geometry.tracks.coerceAtLeast(1)
-        val firstItem = (firstUnit.coerceAtLeast(0) * tracks).coerceAtMost(itemCount - 1)
-        val lastItem = min(itemCount - 1, firstItem + visibleUnits * tracks - 1)
-        val selected = selectedIndex.get()
-        if (selected !in firstItem..lastItem) {
-            selectedIndex.set(firstItem)
-        }
-    }
-
     private fun handleKey(
         index: Int,
         key: KeyEvent,
@@ -114,7 +102,10 @@ class LazySelection(
     ): Boolean {
         val next = nextIndex(index, key.keyCode, itemCount, geometry)
         if (next != null) {
-            if (next != index) selectedIndex.set(next)
+            if (next != index) {
+                revealPending = next
+                selectedIndex.set(next)
+            }
             focusState.set(true)
             return true
         }

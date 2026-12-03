@@ -830,6 +830,10 @@ class Emitter {
             if (text != null && text.isNotEmpty()) sink.setText(node.id, text)
         }
         if (node.dateBinding != null) sink.setDate(node.id, node.days, node.millisOfDay)
+        node.scrollToItem?.let { index ->
+            sink.scrollToItem(node.id, index, 0)
+            node.scrollToItem = null
+        }
         // @ref spec/OPCODE.md#focus-requests [implements] — focus request rides the same frame
         if (node.focusBinding?.let { Signals.untracked { it.get() } } == true) {
             sink.setFocus(node.id, true)
@@ -1018,6 +1022,12 @@ class Emitter {
         } else {
             reconcileChildren(fresh, old.children, fresh.children, ops)
         }
+        // @ref spec/OPCODE.md#meta-0x04 [implements] — META::SCROLL_TO_ITEM
+        fresh.scrollToItem?.let { index ->
+            val id = fresh.id
+            ops.add(Runnable { sink.scrollToItem(id, index, 0) })
+            fresh.scrollToItem = null
+        }
         // @ref spec/OPCODE.md#focus-requests [implements] — focus follows the target ops; false clears
         // Focus requests are appended after the row exists in this frame. If the
         // target is a newly materialized lazy row, its CREATE already ran above.
@@ -1103,6 +1113,10 @@ class Emitter {
             val days = node.days
             val millis = node.millisOfDay
             ops.add(Runnable { sink.setDate(id, days, millis) })
+        }
+        node.scrollToItem?.let { index ->
+            ops.add(Runnable { sink.scrollToItem(id, index, 0) })
+            node.scrollToItem = null
         }
         if (node.focusBinding?.let { Signals.untracked { it.get() } } == true) {
             if (lastFocusedId != id) {

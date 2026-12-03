@@ -88,7 +88,7 @@ Exact requirements live in `spec/PRIMITIVES.md`, `spec/LAYOUT.md`,
   window eviction (follow-up implemented; spec/DSL.md §Virtualized lists).
 - Lazy grids and variable-height rows are implemented; native recycling and
   scroll anchoring remain follow-ups. Focused-row pinning is implemented on the
-  JVM/web path (ADR-0018); Qt/Rust DSL parity remains on issue #204.
+  JVM/web path (ADR-0018); Rust DSL parity remains on issue #204 (Qt was removed by ADR-0021).
 - The app supplies the pinned index and must bound it; the renderer does not
   auto-pin a focused row or choose a clamp policy.
 

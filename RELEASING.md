@@ -97,7 +97,7 @@ pathland-core → pathland-markdown → pathland-engine → pathland-view → pa
 ```
 
 (`pathland-view-native`, `pathland-core-capi`, `pathland-markdown-capi`,
-`pathland-render-gtk`, `pathland-render-qt`, `pathland-render-gtk-demo`,
+`pathland-render-gtk`, `pathland-render-gtk-demo`,
 `pathland-engine-golden`, `pathland-html-golden`, `pathland-protocol-manifest`,
 `pathland-ts-codegen` are **not** published — C-ABI cdylibs, native renderers,
 and dev tools.) `pathland-render-core` **is** published because

@@ -17,24 +17,49 @@ import dev.pathland.view.engine.VisibleRangeInput
 import kotlin.math.abs
 import kotlin.math.ceil
 
-private const val BASE_OVERSCAN = 2
-private const val MAX_PREFETCH_FLOOR = 24
-private const val LATENCY_BUDGET_MS = 120.0
+private const val MIN_BASE_OVERSCAN = 6
+private const val MAX_PREFETCH_FLOOR = 64
+private const val MAX_PREFETCH_VIEWPORTS = 3
+private const val BASE_VIEWPORT_FRACTION = 0.5
+private const val LEARNED_STEP_FRACTION = 0.5
+private const val LATENCY_BUDGET_MS = 150.0
 private const val DEFAULT_WINDOW = 20
+
+/** The base margin kept on both sides of the viewport, in rows. */
+private fun baseMargin(visibleCount: Int): Int =
+    maxOf(MIN_BASE_OVERSCAN, ceil(visibleCount * BASE_VIEWPORT_FRACTION).toInt())
+
+/** The largest margin (per side) the engine will emit for one report. */
+private fun marginCap(visibleCount: Int): Int =
+    maxOf(MAX_PREFETCH_VIEWPORTS * visibleCount, MAX_PREFETCH_FLOOR)
+
+/** How far the learned margin may grow from one undershooting report. */
+private fun learnedStep(visibleCount: Int): Int =
+    maxOf(1, ceil(visibleCount * LEARNED_STEP_FRACTION).toInt())
 
 /**
  * Derives the lazy window from the renderer's visible-range reports. The engine
- * keeps a small base margin and adds a bounded, directional prefetch from the
- * observed report velocity so rows arrive before they enter the viewport
+ * keeps a base margin plus a bounded, directional prefetch from the observed
+ * report velocity, and learns from reports that outrun the previously emitted
+ * window so rows arrive before they enter the viewport
  * (spec/LAYOUT.md §Virtual extent, ADR-0015).
  */
 private class LazyWindowTracker {
     private var lastVisible: IntRange? = null
     private var lastVisibleAt = 0L
+    private var lastEmitted: IntRange? = null
+    private var learnedMargin = 0
+
+    /** Record the window the engine actually emitted this frame. */
+    fun noteEmitted(range: IntRange) {
+        if (!range.isEmpty()) lastEmitted = range
+    }
 
     fun window(firstVisible: Int, visibleCount: Int, total: Int): IntRange {
         if (total <= 0 || visibleCount <= 0) {
             lastVisible = null
+            lastEmitted = null
+            learnedMargin = 0
             return IntRange.EMPTY
         }
         val now = System.nanoTime()
@@ -48,14 +73,39 @@ private class LazyWindowTracker {
         lastVisible = firstVisible until (firstVisible + visibleCount)
         lastVisibleAt = now
 
+        // Feedback: if the report outran the window we emitted last time, grow
+        // the learned margin; otherwise relax it so idle lists stay compact.
+        val cap = marginCap(visibleCount)
+        lastEmitted?.let { emitted ->
+            val undershoot = maxOf(
+                0,
+                emitted.first - firstVisible,
+                (firstVisible + visibleCount - 1) - emitted.last,
+            )
+            learnedMargin = if (undershoot > 0) {
+                minOf(cap, learnedMargin + minOf(undershoot, learnedStep(visibleCount)))
+            } else {
+                maxOf(0, learnedMargin - 1)
+            }
+        }
+        val margin = minOf(baseMargin(visibleCount) + learnedMargin, cap)
         val velocity = if (previous == null || delta == 0) 0.0 else abs(delta) / elapsedMs
-        val maxExtra = (maxOf(2 * visibleCount, MAX_PREFETCH_FLOOR) - BASE_OVERSCAN)
+        val velocityExtra = if (previous == null || delta == 0) {
+            0
+        } else {
+            ceil(velocity * LATENCY_BUDGET_MS).toInt()
+        }
+        // Cover the next report interval (the last delta) as well as the
+        // estimated transport latency, bounded by the per-report cap.
+        val travelExtra = if (previous == null || delta == 0) {
+            0
+        } else {
+            minOf(abs(delta) + velocityExtra, cap)
+        }
+        val start = (firstVisible - margin - if (delta < 0) travelExtra else 0)
             .coerceAtLeast(0)
-        val extra = ceil(velocity * LATENCY_BUDGET_MS).toInt().coerceIn(0, maxExtra)
-        val start = (firstVisible - BASE_OVERSCAN - if (delta < 0) extra else 0)
-            .coerceAtLeast(0)
-        val end = (firstVisible + visibleCount - 1 + BASE_OVERSCAN +
-            if (delta > 0) extra else 0).coerceAtMost(total - 1)
+        val end = (firstVisible + visibleCount - 1 + margin +
+            if (delta > 0) travelExtra else 0).coerceAtMost(total - 1)
         return if (end >= start) start..end else IntRange.EMPTY
     }
 }
@@ -194,6 +244,12 @@ internal class LazyStackView(
     private val tracker = LazyWindowTracker()
     /** A range reported before ITEM_COUNT was known; applied when the count arrives. */
     private var pendingVisible: Pair<Int, Int>? = null
+    /** A keyboard reveal target not yet reported visible by the renderer. */
+    private var pendingReveal: Int? = null
+    /** The item index to re-emit as `SCROLL_TO_ITEM` until the target is visible. */
+    private var revealCommand: Int? = null
+    /** The jumped window for the pending reveal, applied until the renderer reports it. */
+    private var revealWindow: IntRange? = null
 
     override fun renderNode(env: Environment): PathlandNode {
         val node = PathlandNode(component)
@@ -251,6 +307,37 @@ internal class LazyStackView(
                 Signals.untracked { windowSignal.set(first..end); true }
             }
         }
+        revealWindow?.let { window ->
+            if (count > 0 && window.first <= count - 1) {
+                first = window.first.coerceIn(0, count - 1)
+                end = window.last.coerceIn(first, count - 1)
+            }
+        }
+        // @ref spec/EVENTS.md#focus-reveal [implements] — keyboard reveal
+        // A keyboard selection outside the emitted window jumps the window to
+        // the target instead of unioning the gap; the renderer scrolls the
+        // container to the item and then focuses the materialized row. The jump
+        // is applied to this render only: writing the window signal during a
+        // render re-enters the effect and can reconcile a partially assigned
+        // component tree. The visible-range report that follows the scroll sets
+        // the window signal on the input path instead.
+        if (count > 0 && selection != null) {
+            val selected = selection.selectedIndex.get()
+            if (pendingReveal != null && pendingReveal != selected) {
+                pendingReveal = null
+                revealCommand = null
+                revealWindow = null
+            }
+            selection.consumeReveal()?.let { pendingReveal = it.coerceIn(0, count - 1) }
+            val target = pendingReveal
+            if (target != null && (target < first || target > end)) {
+                val span = (end - first + 1).coerceAtLeast(1)
+                first = (target - span / 2).coerceIn(0, (count - span).coerceAtLeast(0))
+                end = (first + span - 1).coerceAtMost(count - 1)
+                revealWindow = first..end
+                revealCommand = target
+            }
+        }
         // @ref spec/LAYOUT.md#virtual-extent-lazy-containers [implements] — focused-row pin
         // Union the selected/pinned item into the emitted window without changing
         // the visible-range window.
@@ -265,6 +352,8 @@ internal class LazyStackView(
             if (index < first) first = index
             if (index > end) end = index
         }
+        if (count > 0 && end >= first) tracker.noteEmitted(first..end)
+        revealCommand?.let { node.scrollToItem = it }
 
         val firstOffset = if (extents != null) {
             var sum = 0f
@@ -318,7 +407,13 @@ internal class LazyStackView(
             if (!window.isEmpty()) {
                 data.prefetch(window.first, window.last)
             }
-            selection?.clampVisible(firstVisible, visibleCount, count, geometry)
+            pendingReveal?.let { target ->
+                if (target in firstVisible until (firstVisible + visibleCount)) {
+                    pendingReveal = null
+                    revealCommand = null
+                    revealWindow = null
+                }
+            }
             visibleRangeListener?.invoke(firstVisible, visibleCount)
         }
 
@@ -372,7 +467,7 @@ internal class LazyStackView(
         } else {
             DEFAULT_WINDOW
         }
-        val items = (visible + BASE_OVERSCAN).coerceIn(1, count)
+        val items = (visible + baseMargin(visible)).coerceIn(1, count)
         return 0 until items
     }
 }
@@ -407,6 +502,12 @@ internal class LazyGridWindowView(
     private val tracker = LazyWindowTracker()
     /** A range reported before ITEM_COUNT was known; applied when the count arrives. */
     private var pendingVisible: Pair<Int, Int>? = null
+    /** A keyboard reveal target not yet reported visible by the renderer. */
+    private var pendingReveal: Int? = null
+    /** The item index to re-emit as `SCROLL_TO_ITEM` until the target is visible. */
+    private var revealCommand: Int? = null
+    /** The jumped window for the pending reveal, applied until the renderer reports it. */
+    private var revealWindow: IntRange? = null
 
     override fun renderNode(env: Environment): PathlandNode {
         val node = PathlandNode(component)
@@ -465,6 +566,34 @@ internal class LazyGridWindowView(
                 Signals.untracked { windowSignal.set(first..end); true }
             }
         }
+        revealWindow?.let { window ->
+            if (unitCount > 0 && window.first <= unitCount - 1) {
+                first = window.first.coerceIn(0, unitCount - 1)
+                end = window.last.coerceIn(first, unitCount - 1)
+            }
+        }
+
+        // @ref spec/EVENTS.md#focus-reveal [implements] — keyboard reveal
+        if (unitCount > 0 && selection != null) {
+            val selected = selection.selectedIndex.get()
+            if (pendingReveal != null && pendingReveal != selected) {
+                pendingReveal = null
+                revealCommand = null
+                revealWindow = null
+            }
+            selection.consumeReveal()?.let { pendingReveal = it.coerceIn(0, itemCount - 1) }
+            val target = pendingReveal
+            if (target != null) {
+                val unit = target / tracks
+                if (unit < first || unit > end) {
+                    val span = (end - first + 1).coerceAtLeast(1)
+                    first = (unit - span / 2).coerceIn(0, (unitCount - span).coerceAtLeast(0))
+                    end = (first + span - 1).coerceAtMost(unitCount - 1)
+                    revealWindow = first..end
+                    revealCommand = target
+                }
+            }
+        }
 
         val geometry = LazySelectionGeometry(LazySelectionKind.GRID, vertical, tracks)
         val pinnedUnit = if (selection != null) {
@@ -479,6 +608,8 @@ internal class LazyGridWindowView(
             if (unit < first) first = unit
             if (unit > end) end = unit
         }
+        if (unitCount > 0 && end >= first) tracker.noteEmitted(first..end)
+        revealCommand?.let { node.scrollToItem = it }
 
         node.properties[Properties.ITEM_COUNT] = unitCount
         node.properties[Properties.ITEM_EXTENT] = extent
@@ -507,7 +638,15 @@ internal class LazyGridWindowView(
                     minOf(itemCount, (window.last + 1) * tracks) - 1,
                 )
             }
-            selection?.clampVisible(firstVisible, visibleCount, data.count(), geometry)
+            pendingReveal?.let { target ->
+                val firstItem = firstVisible * tracks
+                val lastItem = (firstVisible + visibleCount) * tracks
+                if (target in firstItem until lastItem) {
+                    pendingReveal = null
+                    revealCommand = null
+                    revealWindow = null
+                }
+            }
             visibleRangeListener?.invoke(firstVisible, visibleCount)
         }
 
@@ -560,7 +699,7 @@ internal class LazyGridWindowView(
         } else {
             DEFAULT_WINDOW
         }
-        val units = (visible + BASE_OVERSCAN).coerceIn(1, count)
+        val units = (visible + baseMargin(visible)).coerceIn(1, count)
         return 0 until units
     }
 }

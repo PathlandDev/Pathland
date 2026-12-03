@@ -367,6 +367,15 @@ pub(crate) const VECTORS: &[(&str, [u8; 16])] = &[
             0x00, 0x00, 0x00, 0x00, // C = 0
         ],
     ),
+    (
+        "META:SCROLL_TO_ITEM (lazy=5, index=42, alignment=0)",
+        [
+            0x04, 0x0A, 0x00, 0x00, // category META, command SCROLL_TO_ITEM
+            0x05, 0x00, 0x00, 0x00, // A = lazy container nodeId = 5
+            0x2A, 0x00, 0x00, 0x00, // B = item index = 42
+            0x00, 0x00, 0x00, 0x00, // C = alignment = 0 (nearest)
+        ],
+    ),
 ];
 
 #[cfg(test)]

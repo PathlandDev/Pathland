@@ -17,8 +17,6 @@ members = [
     "crates/pathland-protocol-manifest",
     "crates/pathland-markdown",
     "crates/pathland-markdown-capi",
-    "crates/pathland-render-qt",
-    "crates/pathland-render-qt-demo",
 ]
 
 [workspace.package]

@@ -53,14 +53,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The workspace includes pathland-render-gtk (GTK4 + libadwaita + GStreamer)
-      # and pathland-render-qt (Qt Quick), so the runner needs the GTK4,
-      # libadwaita, GStreamer, and Qt system libraries before `cargo test` can
-      # link them. GStreamer is required because the GTK renderer plays app-driven
-      # media through a direct GStreamer playbin (GTK4's own media backend is
-      # compiled out of some builds); the plugins are the runtime set the audio
-      # stack uses (playbin, volume/audioconvert, mp3 decode). The Qt libraries
-      # are installed in the next step.
+      # The workspace includes pathland-render-gtk (GTK4 + libadwaita +
+      # GStreamer), so the runner needs those system libraries before
+      # `cargo test` can link them. GStreamer is required because the GTK
+      # renderer plays app-driven media through a direct GStreamer playbin
+      # (GTK4's own media backend is compiled out of some builds); the plugins
+      # are the runtime set the audio stack uses (playbin, volume/audioconvert,
+      # mp3 decode).
       - name: Install GTK4 + libadwaita + GStreamer system dependencies
         run: |
           sudo apt-get update
@@ -76,29 +75,6 @@ jobs:
             gstreamer1.0-plugins-base \
             gstreamer1.0-plugins-good \
             gstreamer1.0-libav
-
-      - name: Install Qt6 (QML/Quick) system dependencies
-        run: |
-          sudo apt-get install -y \
-            qt6-base-dev \
-            qt6-declarative-dev \
-            qt6-declarative-private-dev \
-            qt6-multimedia-dev \
-            qml6-module-qtqml \
-            qml6-module-qtqml-models \
-            qml6-module-qtqml-workerscript \
-            qml6-module-qtquick \
-            qml6-module-qtquick-layouts \
-            qml6-module-qtquick-controls \
-            qml6-module-qtquick-templates \
-            qml6-module-qtquick-window \
-            qml6-module-qtmultimedia
-        # The dev headers alone don't ship the QML runtime modules; the Qt
-        # renderer's offscreen tests instantiate the QML (QtQml + WorkerScript,
-        # Items, stacks/Grid via QtQuick.Layouts, Qt Quick Controls, Multimedia)
-        # through QQmlComponent, so the qml6-module-* runtime files are required
-        # too. Note the Qt6 package names: `-window` (the Qt5 `-window2` name
-        # does not exist), and private headers need qt6-declarative-private-dev.
 
       - name: Install Rust (stable + wasm32 target)
         uses: dtolnay/rust-toolchain@stable
@@ -118,13 +94,6 @@ jobs:
       # Verify the static dependency order from release.yml up front.
       - name: Verify the crates.io publish set
         run: scripts/check-release-crates.sh
-
-      - name: Qt renderer headless smoke
-        working-directory: lib/rust
-        env:
-          QT_QPA_PLATFORM: offscreen
-          QT_QUICK_BACKEND: software
-        run: cargo test -p pathland-render-qt
 
       # The DOM renderer's constants/token conventions and the cross-renderer SSR
       # golden fixtures are GENERATED from Rust (pathland-ts-codegen /
@@ -165,6 +134,31 @@ jobs:
       - name: no_std / wasm32 direction guard
         working-directory: lib/rust
         run: ./check-wasm.sh
+
+  macos-gtk:
+    name: macOS GTK build
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # GTK is the single desktop renderer; macOS runs it as a stopgap
+      # (spec/ADR-0021). Build the renderer and demo so the macOS toolchain and
+      # Homebrew GTK/libadwaita/GStreamer path stay working in CI.
+      - name: Install GTK4 + libadwaita + GStreamer
+        run: |
+          brew install gtk4 libadwaita gstreamer gst-plugins-base gst-plugins-good gst-libav
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: lib/rust -> target
+
+      - name: Build GTK renderer + demo
+        working-directory: lib/rust
+        run: cargo build -p pathland-render-gtk -p pathland-render-gtk-demo
 
   java:
     name: Java (Maven reactor, JDK ${{ matrix.java }})

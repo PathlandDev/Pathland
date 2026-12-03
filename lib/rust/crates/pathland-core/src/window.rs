@@ -4,7 +4,7 @@
 //! These are the *protocol* fields — presentation metadata for the host
 //! window/surface that owns an opcode stream. Each renderer maps them onto its
 //! own chrome (browser `<title>`/meta description/`<html lang>`, GTK window
-//! title, Qt window title, …). The web mapping is never the definition.
+//! title, native window title, …). The web mapping is never the definition.
 
 use alloc::string::String;
 

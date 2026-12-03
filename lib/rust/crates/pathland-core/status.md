@@ -11,6 +11,7 @@ tracks what this crate implements.
 
 - **Focus request + keys** (`META::SET_FOCUS` 0x09, draft): guest → host node focus request (`A=nodeId`, `B=1/0`), plus the canonical `key` code table in `constants::key` and its manifest rows. Conformance vector 13c; spec/OPCODE.md §Focus requests, spec/EVENTS.md §Keyboard.
 - **Window/surface metadata** (`META::SET_WINDOW_METADATA` 0x08, draft): an extensible field family (`TITLE`, `DESCRIPTION`, `LOCALE`) for the hosting window/surface, plus the shared no_std `WindowMeta` decoder helper. Spec + conformance vectors 44–45.
+- **Lazy reveal** (`META::SCROLL_TO_ITEM` 0x0A, draft): guest → host lazy-item scroll request (`A=lazy nodeId`, `B=item index`, `C=alignment`) and its manifest row. Spec/OPCODE.md §META; spec/EVENTS.md §Focus reveal. Renderer support is JVM/DOM first; GTK follow-up (Qt was removed by ADR-0021).
 
 - **Component types** (`constants.rs::component_type`): the full grouped map —
   `TEXT 0x01, IMAGE 0x02, COLOR 0x03, SHAPE 0x04, DIVIDER 0x05, SPACER 0x06,

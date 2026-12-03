@@ -105,8 +105,9 @@ class HtmlRendererTest {
         assertTrue(html.contains("data-pathland-item-extent=\"44px\""), html)
         assertTrue(html.contains("data-pathland-first-item-index=\"0\""), html)
         assertTrue(html.contains("data-pathland-item-spacing=\"8px\""), html)
-        // Default first window (20) + overscan (2), so trailing = (100-22)*52.
-        assertTrue(html.contains("padding-bottom:4056px"), html)
+        // Default first window (20) + the half-viewport base margin (10), so
+        // trailing = (100-30)*52.
+        assertTrue(html.contains("padding-bottom:3640px"), html)
     }
 
     @Test
@@ -121,8 +122,9 @@ class HtmlRendererTest {
         assertTrue(html.contains("data-pathland-item-count=\"34\""), html)
         assertTrue(html.contains("data-pathland-item-extent=\"44px\""), html)
         assertTrue(html.contains("data-pathland-first-item-index=\"0\""), html)
-        // Default first window (20) + overscan (2) rows, so trailing = (34-22)*52.
-        assertTrue(html.contains("padding-bottom:624px"), html)
+        // Default first window (20) + the half-viewport base margin (10) rows,
+        // so trailing = (34-30)*52.
+        assertTrue(html.contains("padding-bottom:208px"), html)
     }
 
     @Test

@@ -195,10 +195,21 @@ Pointer events carry a viewport-relative point in **logical points** (`B`=x,
   opcodes in stream order and MUST focus a target that was just made focusable
   in the same frame. `B = 0` clears that node's focus; `A = 0`, `B = 0` clears
   the current focus.
+
+### Focus reveal
+
 - **Focus reveal**: a renderer must reveal a newly focused node by scrolling
   only the nearest edge into view (one row, not the viewport center) and should
   animate the reveal unless the user requested reduced motion. Browser-native
   focus scrolling (which centers in Chromium) is not acceptable for long lists.
+  The reveal MUST use the batch's final layout and virtual padding; a lazy
+  window slide changes the container's leading padding, so revealing before
+  that refresh leaves the target at a stale offset.
+- **Lazy reveal**: when a selection moves outside the emitted lazy window, the
+  engine may emit `META::SCROLL_TO_ITEM` (see
+  [OPCODE.md](./OPCODE.md#meta-0x04)) so the renderer scrolls the container to
+  the item's virtual offset without materializing the rows in between. Focus may
+  follow with `SET_FOCUS` once the target row is materialized.
 - **Focus preservation**: renderers MUST preserve an existing focus target
   across structural deltas that move or re-insert it (a keyed lazy window can
   reorder the focused row). A move is not a focus change: the renderer MUST NOT

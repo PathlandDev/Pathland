@@ -86,9 +86,9 @@ build) carries no JNA.
 - **Tests**: `pathland-view-core` owns the signal/state and Kotlin DSL tests
   (which exercise the emitter end-to-end); `pathland-core` owns the
   protocol-manifest, frame-codec, and Markdown tests. `LazySelectionTest`
-  covers focus gating, tap/focus ordering, pinning, clamping, 1D/2D navigation,
-  concrete grid tracks, adaptive-grid rejection, and the selection/pin conflict
-  for all four lazy containers. `ListTest` covers the composite rows, style
+  covers focus gating, tap/focus ordering, pinning, keyboard scroll-to-item
+  reveal, 1D/2D navigation, concrete grid tracks, adaptive-grid rejection, and
+  the selection/pin conflict for all four lazy containers. `ListTest` covers the composite rows, style
   scoping, tokenized chrome (incl. dark-mode tokens), and lazy extent overhead.
 
 ## Authoring DSL (`dev.pathland.view.dsl`)
@@ -140,11 +140,15 @@ build) carries no JNA.
   and `KEY_DOWN`; the emitter emits `META::SET_FOCUS` for `.focused(...)` after
   the target's tree/property deltas and emits a clear when the binding becomes
   false. `LazyVStack`/`LazyHStack` accept a pinned index (contiguous window
-  union) and an `onVisibleRange` hook for app-side clamp policy.
+  union) and an `onVisibleRange` hook for app-side policy. A keyboard selection
+  change whose target leaves the emitted window jumps the window to it and emits
+  `META::SCROLL_TO_ITEM`, so renderers reveal the row without materializing the
+  gap.
 - **`LazySelection`**: all four lazy containers accept an app-owned
   `selectedIndex` + `focusState`; the DSL supplies a roving tab stop,
   tap-to-select, 1D/2D arrow + Home/End + Enter navigation, focused-item pinning,
-  the unfocused visible-range clamp, and `SET_FOCUS` gating. Lazy grids map the
+  keyboard `SCROLL_TO_ITEM` reveal, and `SET_FOCUS` gating. Scrolling never
+  changes `selectedIndex`. Lazy grids map the
   selected item to its window unit and stop at row/column edges; adaptive grid
   tracks reject selection until a concrete track count is available.
 - **Persisted state**: `Component` base class + `val count by state(0)`
@@ -181,10 +185,12 @@ build) carries no JNA.
   (`ITEM_EXTENTS`/`FIRST_ITEM_OFFSET`/`TOTAL_EXTENT`); grids use a uniform
   extent. Row-local `state(...)` is keyed by the `ForEach` item key and survives
   window eviction. The engine derives a bounded, directional prefetch from the
-  `VISIBLE_RANGE` report velocity and decays to the base margin on a final
-  report (ADR-0015); the author does not configure overscan. Focused-row
-  pinning is implemented on the JVM/web path (issue #204); Qt and Rust DSL
-  parity remain follow-ups.
+  `VISIBLE_RANGE` report: a viewport-scaled base margin, one report interval plus
+  a latency allowance ahead, and a learned margin that grows when a report
+  outruns the emitted window and relaxes on contained/final reports (ADR-0015);
+  the author does not configure overscan. Focused-row
+  pinning is implemented on the JVM/web path (issue #204); Rust DSL parity
+  remains a follow-up (Qt was removed by ADR-0021).
 
 ## Package boundary
 

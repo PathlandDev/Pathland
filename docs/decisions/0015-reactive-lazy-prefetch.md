@@ -26,11 +26,15 @@ property.
 
 - The renderer continues to report the visible range (`VISIBLE_RANGE`).
 - The engine keeps the previous report `(first, count)` and its arrival time.
-- On each report it computes `velocity = |delta| / elapsed`, then
-  `extra = ceil(velocity * latencyBudget)`, clamped to a bounded maximum.
-- Extra rows are prefetched in the direction of travel; a small base margin is
+- On each report it computes `velocity = |delta| / elapsed` and prefetches in
+  the direction of travel by at least the last delta plus a bounded latency
+  allowance (`|delta| + ceil(velocity * latencyBudget)`), clamped to a bounded
+  maximum.
+- A base margin that scales with the visible range (with a small minimum) is
   kept on both sides.
-- A report with no movement returns the window to the base margin.
+- The engine learns from undershoot: when the reported visible range extends
+  outside the window it emitted last time, the margin grows (bounded); contained
+  reports relax it toward the base.
 - Renderers SHOULD report a final range when a scroll gesture ends so the
   prefetch decays promptly.
 - The application may still emit a larger window when it has its own reasons.
@@ -74,8 +78,9 @@ Exact requirements live in `spec/LAYOUT.md` §Virtual extent, `spec/DSL.md`
   debounce fallback).
 - The prefetch is bounded; a scrollbar jump larger than the bound may still
   briefly blank, but wheel/flick scrolling is covered.
-- The first report always uses the base margin; adaptive prefetch starts on the
-  second report.
+- The first report always uses the base margin; the learned margin grows on
+  later undershooting reports and relaxes when reports stay inside the emitted
+  window.
 
 ## Sources and current contract
 

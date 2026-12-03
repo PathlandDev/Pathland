@@ -25,6 +25,7 @@ import {
   CMD_SET_PROPERTY,
   CMD_SET_TEXT,
   CMD_SET_WINDOW_METADATA,
+  CMD_SCROLL_TO_ITEM,
   COMPONENT_COLOR,
   COMPONENT_DIVIDER,
   COMPONENT_GRID,
@@ -619,6 +620,9 @@ export function applyBatch(batch: Batch, renderer: DomRenderer): void {
   const focusSnapshot = captureFocus();
   // `undefined` = no focus request in this batch; `null` = explicit blur/invalid.
   let explicitFocus: HTMLElement | null | undefined;
+  // A lazy reveal request, applied after layout/padding so its virtual offset
+  // reflects the batch's final window.
+  let pendingScrollTo: { element: HTMLElement; index: number; alignment: number } | null = null;
   // SSR snapshot fit slots (`data-pathland-fit-cands`) touched by a structural
   // removal in this batch. The gate is torn down AFTER the whole batch, gated on
   // the slot's FINAL state (issue #141): a removal that does NOT reduce the slot
@@ -641,6 +645,11 @@ export function applyBatch(batch: Batch, renderer: DomRenderer): void {
           if (op.command === CMD_SET_FOCUS) {
             const target = op.b !== 0 ? renderer.byId.get(op.a) : null;
             explicitFocus = target instanceof HTMLElement ? target : null;
+          } else if (op.command === CMD_SCROLL_TO_ITEM) {
+            const target = renderer.byId.get(op.a);
+            if (target instanceof HTMLElement) {
+              pendingScrollTo = { element: target, index: op.b, alignment: op.c };
+            }
           }
           break;
         default:
@@ -671,16 +680,31 @@ export function applyBatch(batch: Batch, renderer: DomRenderer): void {
   // Derived layout (fill propagation, ZStack sizing/positioning, cross-axis
   // align-self) — mirrors the Rust SSR renderer's whole-tree decisions.
   applyLayout(renderer);
+  // Refresh virtual padding before revealing: a lazy window slides by changing
+  // the container's leading/trailing padding, so the pre-refresh geometry is
+  // stale for both scroll-to-item and focus reveal. When an explicit scroll is
+  // pending, only pad first: reporting the pre-scroll range would send the
+  // engine a stale window.
+  if (pendingScrollTo) {
+    refreshLazyPaddings();
+  } else {
+    refreshLazyWindows(renderer);
+  }
+  // A reconnect replacement rebuilds the tree from scratch; restore any captured
+  // scroll offsets once their (re-created) elements exist, then re-report the
+  // lazy windows from the restored position.
+  const restoredScroll = restorePendingScroll(renderer);
+  if (pendingScrollTo) {
+    scrollLazyToItem(pendingScrollTo.element, pendingScrollTo.index, pendingScrollTo.alignment);
+  }
   // Restore focus before reporting lazy ranges: a row move must not turn into a
   // spurious `FOCUS_CHANGED(false)` that lets a scroll report reset the app's
   // focused index.
   restoreFocus(focusSnapshot, explicitFocus);
-  refreshLazyWindows(renderer);
-  // A reconnect replacement rebuilds the tree from scratch; restore any captured
-  // scroll offsets once their (re-created) elements exist, then re-report the
-  // lazy windows from the restored position.
-  if (restorePendingScroll(renderer)) {
+  if (pendingScrollTo || restoredScroll) {
     refreshLazyWindows(renderer, true);
+  } else if (explicitFocus instanceof HTMLElement) {
+    revealTarget(explicitFocus);
   }
 }
 
@@ -784,17 +808,132 @@ function prefersReducedMotion(): boolean {
 /**
  * Focus a guest-requested target without the browser's default focus scrolling
  * (Chromium centers the element, which reads as a half-viewport jump in a long
- * list). Reveal it minimally instead: only the nearest edge scrolls, smoothly
- * unless the user asked for reduced motion.
+ * list). The reveal is deferred until the batch's layout and lazy virtual
+ * padding are final; see `revealTarget`.
  */
-function focusAndReveal(target: HTMLElement): void {
+function focusTarget(target: HTMLElement): void {
   target.focus({ preventScroll: true });
-  if (typeof target.scrollIntoView === "function") {
-    target.scrollIntoView({
-      block: "nearest",
-      inline: "nearest",
-      behavior: prefersReducedMotion() ? "auto" : "smooth",
-    });
+}
+
+// @ref spec/EVENTS.md#focus-reveal [implements] — deferred nearest-edge reveal
+/** Reveal a focused target by scrolling only the nearest edge into view. */
+function revealTarget(target: HTMLElement): void {
+  if (!target.isConnected || typeof target.scrollIntoView !== "function") {
+    return;
+  }
+  target.scrollIntoView({
+    block: "nearest",
+    inline: "nearest",
+    behavior: prefersReducedMotion() ? "auto" : "smooth",
+  });
+}
+
+// @ref spec/OPCODE.md#meta-0x04 [implements] — META::SCROLL_TO_ITEM
+/**
+ * Reveal a lazy item by scrolling its nearest viewport. The item may not be in
+ * the DOM; the container's virtual metadata supplies its offset
+ * (`META::SCROLL_TO_ITEM`, spec/EVENTS.md §Focus reveal).
+ */
+function scrollLazyToItem(el: HTMLElement, index: number, alignment: number): void {
+  if (!el.hasAttribute("data-pathland-lazy")) {
+    return;
+  }
+  const axis = el.getAttribute("data-pathland-lazy");
+  const count = lazyNumber(el, "pathlandItemCount");
+  const extent = lazyNumber(el, "pathlandItemExtent");
+  const spacing = Math.max(0, lazyNumber(el, "pathlandItemSpacing"));
+  if (axis == null || !(count > 0) || !(extent > 0) || !Number.isFinite(index)) {
+    return;
+  }
+  const tracks = Math.max(1, lazyNumber(el, "pathlandLazyTracks", 1));
+  const grid = el.hasAttribute("data-pathland-lazy-grid");
+  const unit = grid ? Math.floor(index / tracks) : index;
+  const stride = extent + spacing;
+  let itemOffset: number;
+  let itemExtent = extent;
+  const extents = grid ? null : lazyExtents(el);
+  if (extents) {
+    const first = lazyNumber(el, "pathlandFirstItemIndex");
+    const firstOffset = lazyNumber(el, "pathlandFirstItemOffset", first * stride);
+    if (index >= first && index < first + extents.length) {
+      let cursor = firstOffset;
+      for (let i = 0; i < index - first; i++) {
+        cursor += extents[i]! + spacing;
+      }
+      itemOffset = cursor;
+      itemExtent = extents[index - first]!;
+    } else {
+      itemOffset = index * stride;
+    }
+  } else {
+    itemOffset = unit * stride;
+  }
+
+  const scroller = nearestScroller(el);
+  const rect = el.getBoundingClientRect();
+  const vertical = axis !== "horizontal";
+  if (scroller) {
+    const scrollRect = scroller.getBoundingClientRect();
+    const elementOffset = vertical
+      ? rect.top - scrollRect.top + scroller.scrollTop
+      : rect.left - scrollRect.left + scroller.scrollLeft;
+    const viewportStart = vertical ? scroller.scrollTop : scroller.scrollLeft;
+    const viewportSize = vertical ? scroller.clientHeight : scroller.clientWidth;
+    const itemStart = elementOffset + itemOffset;
+    const target = lazyScrollTarget(itemStart, itemExtent, viewportStart, viewportSize, alignment);
+    if (target == null) {
+      return;
+    }
+    if (vertical) {
+      scroller.scrollTop = target;
+    } else {
+      scroller.scrollLeft = target;
+    }
+    return;
+  }
+
+  const elementOffset = vertical
+    ? rect.top + window.scrollY
+    : rect.left + window.scrollX;
+  const viewportStart = vertical ? window.scrollY : window.scrollX;
+  const viewportSize = vertical ? window.innerHeight : window.innerWidth;
+  const target = lazyScrollTarget(
+    elementOffset + itemOffset,
+    itemExtent,
+    viewportStart,
+    viewportSize,
+    alignment,
+  );
+  if (target == null) {
+    return;
+  }
+  window.scrollTo(vertical ? { top: target, behavior: "auto" } : { left: target, behavior: "auto" });
+}
+
+/** The scroll offset that satisfies the alignment, or null when already visible. */
+function lazyScrollTarget(
+  itemStart: number,
+  itemExtent: number,
+  viewportStart: number,
+  viewportSize: number,
+  alignment: number,
+): number | null {
+  const itemEnd = itemStart + itemExtent;
+  switch (alignment) {
+    case 1:
+      return itemStart;
+    case 2:
+      return itemStart - Math.max(0, viewportSize - itemExtent) / 2;
+    case 3:
+      return itemEnd - viewportSize;
+    default:
+      if (itemStart < viewportStart) {
+        return itemStart;
+      }
+      if (itemEnd > viewportStart + viewportSize) {
+        return itemEnd - viewportSize;
+      }
+      return null;
   }
 }
 
@@ -864,7 +1003,7 @@ function applyMeta(op: Opcode, strings: Uint8Array, r: DomRenderer): void {
       }
       const target = r.byId.get(op.a);
       if (target instanceof HTMLElement) {
-        focusAndReveal(target);
+        focusTarget(target);
       }
       break;
     }
@@ -2945,6 +3084,13 @@ function restorePendingScroll(r: DomRenderer): boolean {
  * range when it changed (spec/EVENTS.md §Visible range). Called after each
  * applied batch, after hydration, and on scroll/resize.
  */
+/** Refresh virtual padding without reporting a visible range. */
+function refreshLazyPaddings(): void {
+  for (const el of document.querySelectorAll<HTMLElement>("[data-pathland-lazy]")) {
+    refreshLazyPadding(el);
+  }
+}
+
 export function refreshLazyWindows(r: DomRenderer, force = false): void {
   for (const el of document.querySelectorAll<HTMLElement>("[data-pathland-lazy]")) {
     refreshLazyPadding(el);

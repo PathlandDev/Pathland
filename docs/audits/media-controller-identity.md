@@ -117,4 +117,4 @@ Audit renderer playback reuse separately before claiming end-to-end continuity.
   -Dsurefire.failIfNoSpecifiedTests=false`: passed, 5 focused tests.
 - Standalone Rust counterexample above: failed as described, confirming MEDIA-001.
 
-No renderer/GStreamer/Qt/browser playback integration test was run for this audit.
+No renderer/GStreamer/browser playback integration test was run for this audit.

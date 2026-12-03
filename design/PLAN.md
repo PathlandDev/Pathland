@@ -24,7 +24,7 @@ Make the HTML renderer's base design a **CSS-first, Style Dictionary pipeline**:
 - **App-selected base designs, custom app base CSS, `BaseDesign`/`BaseDesignSource` APIs, and
   per-app `pathland.base-design.*` configuration.** Removed from scope. The HTML renderer has
   one built-in base design.
-- GTK/Qt renderer changes.
+- GTK renderer changes.
 - Generated Java/TypeScript token constants and documentation (possible follow-up).
 - Any protocol change. `spec/TOKENS.md` remains the catalog contract.
 

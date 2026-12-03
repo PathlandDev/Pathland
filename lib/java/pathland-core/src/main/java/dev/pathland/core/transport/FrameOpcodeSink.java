@@ -183,4 +183,9 @@ public class FrameOpcodeSink implements OpcodeSink {
     public void setFocus(int nodeId, boolean focused) {
         push(Categories.META, Commands.Meta.SET_FOCUS, 0, nodeId, focused ? 1 : 0, 0);
     }
+
+    @Override
+    public void scrollToItem(int nodeId, int index, int alignment) {
+        push(Categories.META, Commands.Meta.SCROLL_TO_ITEM, 0, nodeId, index, alignment);
+    }
 }

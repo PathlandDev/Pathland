@@ -27,8 +27,8 @@ That makes Pathland **language- and renderer-agnostic**:
   it later runs on.
 - **Run it on any surface.** The same view code drives today's server-rendered web
   and the native GTK4 desktop renderer, and is on track for the browser via WASM,
-  embedded chips (LVGL), and native mobile/desktop (SwiftUI/UIKit, Jetpack Compose,
-  Qt) ([Where it's headed](#where-its-headed)).
+  embedded chips (LVGL), and native mobile/desktop (SwiftUI/UIKit, Jetpack Compose)
+  ([Where it's headed](#where-its-headed)).
 - **Only changes travel.** The protocol is a stream of tiny binary deltas: an
   unchanged screen transmits zero bytes, and updates are applied in place.
 
@@ -219,8 +219,9 @@ resources. It's shipped, not maintained — all the real logic lives in your bac
 
 - **Web (SSR + live WebSocket deltas)** — Kotlin views with Java or Kotlin hosts,
   via the Spring Boot and Quarkus extensions and demos; the flagship getting-started path.
-- **Native desktop (GTK4 + Qt)** — renderers driven by the same protocol, from the
+- **Native desktop (GTK4)** — the renderer driven by the same protocol, from the
   Rust DSL and the shared Kotlin `MusicPlayerView` (`pathland-desktop-demo`).
+  GTK is Linux-first and is the macOS stopgap until an Apple-native renderer lands.
 
 Two surfaces, one protocol — the demos' shared views run under both without a
 rewrite.
@@ -239,7 +240,7 @@ also run on the device itself:
   the ring buffer carrying the protocol between them — mapped onto a lightweight UI
   toolkit like LVGL.
 - **On mobile and desktop**, the same logic drives native renderers — SwiftUI/UIKit on
-  Apple platforms, Jetpack Compose on Android, Qt and GTK on desktop.
+  Apple platforms, Jetpack Compose on Android, and GTK on desktop.
 
 Wherever it runs, only tiny binary updates travel across the ring buffer and are applied
 in place — nothing is re-rendered or serialized, which is what keeps the UI stutter-free,

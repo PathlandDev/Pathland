@@ -483,6 +483,7 @@ element.
 | `RESET_THEME` | `0x07` | 0 | 0 | 0 | **Draft.** Clear every application design-token override (base + `dark.*`) and re-resolve against renderer defaults (guest → host). Emit before a replacement theme's `SET_DESIGN_TOKEN` opcodes in the same frame. |
 | `SET_WINDOW_METADATA` | `0x08` | fieldId (u16, low) | field value | 0 | **Draft.** Presentation metadata for the host window/surface that owns the stream (guest → host) — see [Window metadata](#window-metadata). |
 | `SET_FOCUS` | `0x09` | targetId | focused (0/1) | 0 | **Draft.** Request keyboard focus for a node, or clear focus (guest → host). `SET_FOCUS` follows the target's TREE/PARAMETER ops in the same frame; focus remains renderer state and is observed through `EVENT::FOCUS_CHANGED` — see [EVENTS.md §Keyboard](./EVENTS.md#keyboard). |
+| `SCROLL_TO_ITEM` | `0x0A` | lazy container nodeId | absolute item index | alignment (0 nearest, 1 start, 2 center, 3 end) | **Draft.** Reveal a lazy item by scrolling the nearest viewport (guest → host). The renderer computes the item's virtual offset from the container's `ITEM_COUNT`/`ITEM_EXTENT`/extents; it does not materialize unmounted rows. See [EVENTS.md §Focus reveal](./EVENTS.md#focus-reveal). |
 
 #### Environment fields
 
@@ -520,7 +521,6 @@ maps it onto its own chrome** — the browser mapping is only one of them:
 | HTML / SSR | `<title>` | `<meta name="description">` | `<html lang>` |
 | DOM client | `document.title` | meta description | `<html lang>` |
 | GTK4 | window/headerbar title | accessible description | — |
-| Qt | window title | — | — |
 
 | Field | Value | `B` encoding | Notes |
 |-------|-------|--------------|-------|
@@ -548,6 +548,20 @@ exclusive renderer state; this command does not retain application state. A node
 becomes a keyboard focus target by declaring the `FOCUS` listener bit
 (`EVENT_LISTENERS` bit 5); renderers report actual focus changes with
 `EVENT::FOCUS_CHANGED` for those nodes.
+
+#### Lazy reveal
+
+`META::SCROLL_TO_ITEM` reveals an item in a windowed lazy container without
+materializing the rows between the viewport and the target. `A` is the lazy
+container node id, `B` the absolute item index (for grids the renderer maps the
+item to its row/column unit), and `C` the alignment (`0` nearest, `1` start,
+`2` center, `3` end). The renderer computes the item's main-axis offset from
+`ITEM_COUNT`, `ITEM_EXTENT`, `SPACING`, and (for variable stacks) the emitted
+`ITEM_EXTENTS`/`FIRST_ITEM_OFFSET`, then scrolls the nearest scrolling
+ancestor. It does not change focus; a separate `SET_FOCUS` may target the row
+once it is materialized. The command must be applied after the batch's
+structural/property deltas and virtual-padding refresh so the offset and
+viewport are current.
 
 Semantics:
 

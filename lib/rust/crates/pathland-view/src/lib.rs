@@ -3286,19 +3286,24 @@ pub struct ForEach<T> {
 }
 
 /// A host-side handle that derives the lazy window from `VISIBLE_RANGE`
-/// reports. It keeps a small base margin and adds a bounded, directional
-/// prefetch from the observed report velocity (spec/LAYOUT.md §Virtual extent,
-/// ADR-0015).
+/// reports. It keeps a base margin plus a bounded, directional prefetch from
+/// the observed report velocity, and grows a learned margin when a report shows
+/// the visible range outran the previously emitted window
+/// (spec/LAYOUT.md §Virtual extent, ADR-0015).
 #[derive(Clone)]
 pub struct VisibleWindow {
     window: Rc<Cell<(usize, usize)>>,
     last: Rc<Cell<Option<(usize, usize)>>>,
+    learned: Cell<usize>,
     total: usize,
 }
 
-const BASE_OVERSCAN: usize = 2;
-const MAX_PREFETCH_FLOOR: usize = 24;
-const LATENCY_BUDGET_MS: f32 = 120.0;
+const MIN_BASE_OVERSCAN: usize = 6;
+const MAX_PREFETCH_FLOOR: usize = 64;
+const MAX_PREFETCH_VIEWPORTS: usize = 3;
+const BASE_VIEWPORT_FRACTION: f32 = 0.5;
+const LEARNED_STEP_FRACTION: f32 = 0.5;
+const LATENCY_BUDGET_MS: f32 = 150.0;
 
 fn ceil_usize(value: f32) -> usize {
     if !(value > 0.0) {
@@ -3310,6 +3315,21 @@ fn ceil_usize(value: f32) -> usize {
     } else {
         floor
     }
+}
+
+fn base_margin(count: usize) -> usize {
+    core::cmp::max(
+        MIN_BASE_OVERSCAN,
+        ceil_usize(count as f32 * BASE_VIEWPORT_FRACTION),
+    )
+}
+
+fn margin_cap(count: usize) -> usize {
+    core::cmp::max(MAX_PREFETCH_VIEWPORTS * count, MAX_PREFETCH_FLOOR)
+}
+
+fn learned_step(count: usize) -> usize {
+    core::cmp::max(1, ceil_usize(count as f32 * LEARNED_STEP_FRACTION))
 }
 
 impl VisibleWindow {
@@ -3324,6 +3344,7 @@ impl VisibleWindow {
         if self.total == 0 || count == 0 {
             self.last.set(None);
             self.window.set((0, 0));
+            self.learned.set(0);
             return;
         }
         let previous = self.last.get();
@@ -3337,21 +3358,59 @@ impl VisibleWindow {
         } else {
             elapsed_ms.max(0.1)
         };
+
+        // Feedback: if the report outran the window emitted last time, grow the
+        // learned margin; otherwise relax it so idle lists stay compact.
+        let cap = margin_cap(count);
+        let (emitted_first, emitted_count) = self.window.get();
+        let undershoot = if emitted_count == 0 {
+            0
+        } else {
+            let emitted_last = emitted_first.saturating_add(emitted_count).saturating_sub(1);
+            let visible_last = first.saturating_add(count).saturating_sub(1);
+            core::cmp::max(
+                emitted_first.saturating_sub(first),
+                visible_last.saturating_sub(emitted_last),
+            )
+        };
+        let learned = if undershoot > 0 {
+            core::cmp::min(
+                cap,
+                self.learned
+                    .get()
+                    .saturating_add(core::cmp::min(undershoot, learned_step(count))),
+            )
+        } else {
+            self.learned.get().saturating_sub(1)
+        };
+        self.learned.set(learned);
+
+        let margin = core::cmp::min(base_margin(count).saturating_add(learned), cap);
         let velocity = if previous.is_none() || delta == 0 {
             0.0
         } else {
             delta.unsigned_abs() as f32 / elapsed
         };
-        let max_extra = (core::cmp::max(2 * count, MAX_PREFETCH_FLOOR) - BASE_OVERSCAN).max(0);
-        let extra = ceil_usize(velocity * LATENCY_BUDGET_MS).min(max_extra);
+        let velocity_extra = if previous.is_none() || delta == 0 {
+            0
+        } else {
+            ceil_usize(velocity * LATENCY_BUDGET_MS)
+        };
+        // Cover the next report interval (the last delta) as well as the
+        // estimated transport latency, bounded by the per-report cap.
+        let travel_extra = if previous.is_none() || delta == 0 {
+            0
+        } else {
+            core::cmp::min(delta.unsigned_abs().saturating_add(velocity_extra), cap)
+        };
         let start = first
-            .saturating_sub(BASE_OVERSCAN)
-            .saturating_sub(if delta < 0 { extra } else { 0 });
+            .saturating_sub(margin)
+            .saturating_sub(if delta < 0 { travel_extra } else { 0 });
         let end = first
             .saturating_add(count)
             .saturating_sub(1)
-            .saturating_add(BASE_OVERSCAN)
-            .saturating_add(if delta > 0 { extra } else { 0 })
+            .saturating_add(margin)
+            .saturating_add(if delta > 0 { travel_extra } else { 0 })
             .min(self.total - 1);
         if end >= start {
             self.window.set((start, end - start + 1));
@@ -3370,7 +3429,7 @@ impl<T: 'static> ForEach<T> {
             key: None,
             extent: None,
             extents: None,
-            window: Rc::new(Cell::new((0, 22))),
+            window: Rc::new(Cell::new((0, 30))),
             last_visible: Rc::new(Cell::new(None)),
             ids: Rc::new(RefCell::new(BTreeMap::new())),
         }
@@ -3411,6 +3470,7 @@ impl<T: 'static> ForEach<T> {
         VisibleWindow {
             window: self.window.clone(),
             last: self.last_visible.clone(),
+            learned: Cell::new(0),
             total: self.items.len(),
         }
     }
@@ -5936,15 +5996,15 @@ mod media_tests {
             Box::new(Text::new("x"))
         });
         let handle = foreach.visible_handle();
-        // The first report uses the base margin.
+        // The first report uses the half-viewport base margin.
         handle.set_visible_range(0, 5, 16.0);
-        assert_eq!(handle.window(), (0, 7));
-        // A fast jump derives the bounded, directional prefetch.
+        assert_eq!(handle.window(), (0, 11));
+        // A fast jump derives the learned + directional prefetch.
         handle.set_visible_range(50, 5, 2.0);
-        assert_eq!(handle.window(), (48, 31));
+        assert_eq!(handle.window(), (41, 59));
         // The final report (same range) decays to the base margin.
         handle.set_visible_range(50, 5, 2.0);
-        assert_eq!(handle.window(), (48, 9));
+        assert_eq!(handle.window(), (42, 21));
     }
 
     #[test]

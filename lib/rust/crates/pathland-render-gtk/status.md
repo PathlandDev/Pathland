@@ -6,6 +6,11 @@ The **GTK4 renderer**: maps opcode frames incrementally onto native GTK widgets
 (shared-memory desktop path). Protocol contract: `spec/`. Design-token contract:
 `spec/TOKENS.md`.
 
+**Desktop role (ADR-0021):** GTK is the **single desktop renderer** — first-class
+on Linux and a **best-effort macOS stopgap** until an Apple-native renderer
+lands. On macOS, expect non-native menu/IME/accessibility behavior and app-bundle
+packaging work; see the notes below. Qt was removed.
+
 **Note (2026-09-23):** the toolkit-free decode core (`RenderTree`/`HostNode`,
 `apply_frame`, token tables + resolution, `concrete_default_tables`,
 `render_tree_from_frame`, `describe`) moved to the shared

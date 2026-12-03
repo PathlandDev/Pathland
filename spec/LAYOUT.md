@@ -240,27 +240,33 @@ container.
   updating the window or a paged data source; a scrollbar jump need not load
   every intermediate window's pages. The final report remains authoritative.
 - **Engine prefetch** — the engine MAY add a bounded, directional prefetch
-  margin around the reported range, derived from the report velocity (the
-  distance between successive reports over elapsed time). The margin is
-  engine-owned and not author-configured; a small base margin applies to the
-  first report and to slow scrolling. A report with no movement returns to the
-  base margin. The application may still emit a larger window.
+  margin around the reported range. The base margin is a fraction of the
+  reported range (with a small minimum), kept on both sides. The directional
+  margin covers at least the distance moved since the previous report plus an
+  estimated transport latency. The engine also grows a **learned margin** when a
+  report shows the visible range extended outside the window it emitted last
+  time; contained reports relax that margin toward the base. All margins are
+  engine-owned and not author-configured, and each report's margin is bounded so
+  a large scrollbar jump cannot force an unbounded window. The application may
+  still emit a larger window.
 
 **Focused-row pinning (ADR-0014/ADR-0018).** A lazy container MAY carry an
 application-supplied pinned index. The emitted window is the contiguous union
 of the visible window and the pinned index; the pinned row stays materialized
 while the window slides so a focused native element is not deleted and
 recreated. The pin does not change the visible-range window or the scroll
-offset. Because the union is contiguous, apps MUST bound the pin (e.g. keep the
-roving focus on a visible row when the list is unfocused) so a far-away pin
-cannot force an O(gap) emission. Clearing the pin returns the window to the
+offset. Because the union is contiguous, apps MUST bound the pin so a far-away
+pin cannot force an O(gap) emission. The DSL's `LazySelection` keeps the selected
+row pinned even while the container is unfocused; an app that scrolls far from a
+selection should bound or clear it. Clearing the pin returns the window to the
 visible range.
 
 For a lazy grid, the pin is the **unit** (row/column) containing the selected
 item: VGrid `item / columns`, HGrid `item / rows`. The DSL's `LazySelection`
-performs that conversion, unions the selected unit into the window, and clamps
-the roving tab stop from the visible unit range while the container is
-unfocused. The clamp never emits `SET_FOCUS`.
+performs that conversion and unions the selected unit into the window. A
+keyboard reveal whose target is outside the emitted window instead jumps the
+window to the target and emits `META::SCROLL_TO_ITEM`, so the gap is not
+materialized.
 
 **Variable item extents.** A lazy **stack** (not a grid) MAY carry
 `ITEM_EXTENTS` (`0x0025`, LIST of F32), `FIRST_ITEM_OFFSET` (`0x0026`, F32), and
