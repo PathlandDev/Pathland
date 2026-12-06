@@ -87,6 +87,17 @@ object Signals {
             ),
         )
 
+    /**
+     * Group multiple signal writes into one effect flush. Use this when one
+     * logical update touches several signals (e.g. a data-source page arrival
+     * changing total + loading + version) so observers render once, not once
+     * per signal.
+     */
+    @JvmStatic
+    fun batch(fn: Runnable) {
+        Scheduler.batch(Objects.requireNonNull(fn, "batch body"))
+    }
+
     /** Register an effect; runs immediately, then on tracked dependency changes. */
     @JvmStatic
     fun effect(fn: Runnable): EffectRef = effect(fn, EffectOptions.DEFAULT)

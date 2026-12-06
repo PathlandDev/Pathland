@@ -118,6 +118,43 @@ class ProxyIntegrationTest {
         assertTrue(html.contains("origin-text"), "the origin's text is rendered in the document");
     }
 
+    @Test
+    void ssrSkipsALiveOnlyProxyAndTheLiveSessionStillHydratesIt() {
+        PathlandApp app = () -> ServerFixtures.vstack(
+                ServerFixtures.text("local"),
+                ServerFixtures.proxyLiveOnly("http://b.example"));
+        List<ProxySessionTest.FakeTransport> transports = new ArrayList<>();
+        PathlandSession session = new PathlandSession(
+                "s1", new InMemoryStateStore(), app, EnvironmentData.of("/"),
+                false, "/_pathland", "scope", PathlandTelemetry.NOOP, "/");
+        session.proxyTransportFactory(() -> {
+            ProxySessionTest.FakeTransport t = new ProxySessionTest.FakeTransport();
+            transports.add(t);
+            return t;
+        });
+
+        String html = session.renderHtml();
+        assertTrue(transports.isEmpty(),
+                "ssrSnapshot=false does not open an origin connection during SSR");
+        assertTrue(html.contains("local"), "the proxying app's own document still renders");
+        session.close();
+
+        // The same app is a live region when the session is live: the proxy opens.
+        PathlandSession live = new PathlandSession(
+                "s2", new InMemoryStateStore(), app, EnvironmentData.of("/"),
+                false, "/_pathland", "scope", PathlandTelemetry.NOOP, "/",
+                Runnable::run, null);
+        live.proxyTransportFactory(() -> {
+            ProxySessionTest.FakeTransport t = new ProxySessionTest.FakeTransport();
+            transports.add(t);
+            return t;
+        });
+        live.connect(new RecordingConnection());
+        assertTrue(transports.size() == 1,
+                "a live session hydrates an ssrSnapshot=false proxy");
+        live.close();
+    }
+
     private static byte[] stringSection(String entry) {
         byte[] bytes = entry.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();

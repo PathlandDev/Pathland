@@ -162,9 +162,11 @@ class PagedDataSource<T> private constructor(
         windowFirstPage = -1
         windowLastPage = -1
         knownTotal = false
-        loadingSignal.set(true)
-        errorSignal.set(null)
-        versionSignal.set(versionSignal.get() + 1)
+        Signals.batch {
+            loadingSignal.set(true)
+            errorSignal.set(null)
+            versionSignal.set(versionSignal.get() + 1)
+        }
         if (lastFirst >= 0) {
             ensureLoaded(lastFirst, lastLast)
         }
@@ -210,24 +212,26 @@ class PagedDataSource<T> private constructor(
 
     private fun applyPage(token: Long, page: Int, value: Page<T>?) {
         apply(token, page) {
-            val result = value ?: Page(emptyList())
-            // Cache every completed page. A page that arrives while the window
-            // is elsewhere is kept for a later return instead of being fetched
-            // again (the fast back-and-forth case). Only a page that intersects
-            // the current window bumps the version, so cached stale rows never
-            // appear in the current window.
-            pages[page] = result.items
-            val loadedEnd = page * pageSize + result.items.size
-            knownTotal = result.total != null
-            val nextTotal = result.total ?: maxOf(totalSignal.get(), loadedEnd)
-            totalSignal.set(nextTotal)
-            hasMoreSignal.set(
-                result.hasMore || (result.total != null && nextTotal > loadedEnd),
-            )
-            loadingSignal.set(false)
-            if (pageInCurrentWindow(page)) {
-                errorSignal.set(null)
-                versionSignal.set(versionSignal.get() + 1)
+            Signals.batch {
+                val result = value ?: Page(emptyList())
+                // Cache every completed page. A page that arrives while the window
+                // is elsewhere is kept for a later return instead of being fetched
+                // again (the fast back-and-forth case). Only a page that intersects
+                // the current window bumps the version, so cached stale rows never
+                // appear in the current window.
+                pages[page] = result.items
+                val loadedEnd = page * pageSize + result.items.size
+                knownTotal = result.total != null
+                val nextTotal = result.total ?: maxOf(totalSignal.get(), loadedEnd)
+                totalSignal.set(nextTotal)
+                hasMoreSignal.set(
+                    result.hasMore || (result.total != null && nextTotal > loadedEnd),
+                )
+                loadingSignal.set(false)
+                if (pageInCurrentWindow(page)) {
+                    errorSignal.set(null)
+                    versionSignal.set(versionSignal.get() + 1)
+                }
             }
         }
     }
@@ -237,8 +241,10 @@ class PagedDataSource<T> private constructor(
             // A failure outside the current window must not replace the visible
             // window's state; the page is retried if the window returns.
             if (pageInCurrentWindow(page)) {
-                loadingSignal.set(false)
-                errorSignal.set(failure)
+                Signals.batch {
+                    loadingSignal.set(false)
+                    errorSignal.set(failure)
+                }
             }
         }
     }

@@ -16,11 +16,20 @@ import java.util.concurrent.CompletionStage;
  */
 public final class JdkWebSocketTransport implements ProxyTransport {
 
+    /**
+     * One client for all proxy origin WebSockets. Each {@link HttpClient} owns a
+     * selector-manager thread; creating one per origin connection leaked threads
+     * under proxy churn (hundreds live after a load test). A single client is the
+     * intended JDK usage and multiplexes concurrent WebSockets safely.
+     */
+    private static final HttpClient SHARED =
+            HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+
     private final HttpClient http;
     private volatile WebSocket socket;
 
     public JdkWebSocketTransport() {
-        this(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());
+        this(SHARED);
     }
 
     public JdkWebSocketTransport(HttpClient http) {
@@ -30,6 +39,11 @@ public final class JdkWebSocketTransport implements ProxyTransport {
     /** A {@link ProxyTransport.Factory} producing JDK-backed transports. */
     public static ProxyTransport.Factory factory() {
         return JdkWebSocketTransport::new;
+    }
+
+    /** The underlying client (package-private for the sharing regression test). */
+    HttpClient httpClient() {
+        return http;
     }
 
     @Override

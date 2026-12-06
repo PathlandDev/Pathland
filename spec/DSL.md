@@ -285,6 +285,7 @@ reactive core every DSL exposes.
 | `computed(fn)` | `Signals.computed(Supplier<T>)` | lazy, memoized derived signal |
 | `effect(fn)` | `Signals.effect(Runnable)` | runs immediately, then on dependency change |
 | `untracked(fn)` | `Signals.untracked(Supplier<T>)` | reads without recording dependencies |
+| `batch(fn)` | `Signals.batch(Runnable)` | group writes into one effect flush |
 | `read()` | `get()` | current value |
 | `write(v)` | `set(T)` | replace (no-op when equal) |
 | `update(fn)` | `update(UnaryOperator<T>)` | derive from current and write |
@@ -293,7 +294,10 @@ reactive core every DSL exposes.
 **Guarantees** (must be preserved by any implementation): equality suppression,
 synchronous flush at the end of the outermost write, glitch-free propagation
 (each computed recomputes at most once per flush), error caching, write
-discipline, and circular-dependency detection.
+discipline, and circular-dependency detection. A logical update that writes
+several signals (e.g. a paged data-source result publishing total, loading, and
+version) wraps them in `batch` so observers compute once against the final
+values instead of once per write.
 
 **One signal per value.** A view or modifier holds **one `Signal<T>`** for each
 reactive value — never a raw field *plus* a signal field for the same value. A
@@ -471,7 +475,7 @@ Containers are **content-bearing**: they expose `children(...)`.
 | `LazyHStack` | `LazyHStack(spacing:) { ForEach(items) { … } }` | `LazyHStack(spacing = 0, selection = LazySelection(...)) { ForEach(items) { item, _ -> Cell(item).frame(width = 120f) } }` | `LAZY_HSTACK` 0x1C; same window properties; `ForEach` is the data source |
 | `List` | `List(items) { … }` / `List { … }` | `List(items, itemExtent = …, selection = LazySelection(...)) { item, _ -> Row(item) }` / `List { Row(…) }`; `.listStyle(InsetGroupedListStyle)` | **composite** — `SCROLLVIEW` + `LAZY_VSTACK` (extent declared) or `VSTACK` (static), `ROLE=LIST`/`LIST_ITEM`; the active `ListStyle` supplies row chrome ([§5.7](#57-styleable-controls-the-style-contract)). No new component id. |
 | `ViewThatFits` | `ViewThatFits { … }` / `ViewThatFits(in: .horizontal) { … }` | `ViewThatFits { Fit(view, minWidth) }` / `ViewThatFits(Fit(view, minWidth), …)` (candidates are sorted by ascending `minWidth`, equal thresholds keeping surface order; `FIT_QUERY` carries the sorted thresholds; the slot shows one child — the selected candidate — the others never transmit in the live form; a full-snapshot/SSR emission carries every candidate for a no-JS first paint gated by CSS container queries — the DSL is unchanged) | `VIEW_THAT_FITS` 0x17; `FIT_QUERY` 0x1039 (LIST); reacts to `FIT_CHANGED` 0x13 by swapping the slot's child (`TREE` deltas) |
-| `ProxyView` | `RemoteView(endpoint:route:)` (no SwiftUI equivalent) | `ProxyView.make(p -> p.endpoint(String).route(String).credential(String))` | `PROXY_VIEW` 0x1E; child = the **origin subtree root** (served by another Pathland server, id-remapped); see [PROXY.md](./PROXY.md) |
+| `ProxyView` | `RemoteView(endpoint:route:)` (no SwiftUI equivalent) | `ProxyView.make(p -> p.endpoint(String).route(String).credential(String))`; Kotlin `ProxyView(endpoint, route = "/", credential = null, ssrSnapshot = true)` | `PROXY_VIEW` 0x1E; child = the **origin subtree root** (served by another Pathland server, id-remapped); see [PROXY.md](./PROXY.md) |
 
 **`ProxyView` (proxy view).** A container whose child subtree is served by
 **another** Pathland server — it lets one app compose views from several servers
@@ -482,7 +486,9 @@ does not author the subtree; the proxying server fetches it from the origin
 ([PROXY.md](./PROXY.md)). `endpoint` is the origin server's base URL (app-
 configured, never client-supplied); `route` is the origin route to render;
 `credential` names the service credential the proxying server presents to the
-origin. The proxy node lays out as a **transparent passthrough** container
+origin. `ssrSnapshot` (default `true`) controls whether SSR blocks for the
+origin subtree (SEO/crawler completeness); `false` renders the placeholder and
+hydrates over the live connection. The proxy node lays out as a **transparent passthrough** container
 (§[PRIMITIVES.md §ProxyView](./PRIMITIVES.md#proxyview--proxy_view-0x1e)) and
 takes size modifiers like any view.
 

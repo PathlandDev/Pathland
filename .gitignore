@@ -28,3 +28,7 @@ lib/java/**/target/
 # JVM crash logs
 hs_err_pid*.log
 replay_pid*.log
+
+# Load-test reports
+/loadtest-summary.json
+/loadtest/loadtest-summary.json

@@ -67,6 +67,9 @@ fun proxy(endpoint: String): View = ProxyView(endpoint)
 
 fun proxy(endpoint: String, route: String): View = ProxyView(endpoint, route)
 
+/** A proxy that renders a placeholder during SSR and hydrates live (no blocking snapshot). */
+fun proxyLiveOnly(endpoint: String): View = ProxyView(endpoint, ssrSnapshot = false)
+
 /** A counter button (node 1) with an `n=<count>` label (node 2). */
 fun counter(): View {
     val count = dev.pathland.view.core.signal.Signals.signal(0)

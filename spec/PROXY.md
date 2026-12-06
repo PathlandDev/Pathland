@@ -173,6 +173,13 @@ snapshot batch or time out. On timeout the proxy renders a placeholder node and
 the origin subtree hydrates over the live connection. Blocking is bounded by the
 timeout and is safe on the SSR worker thread (one round-trip per page load).
 
+A proxy may explicitly opt out of SSR embedding with `ssrSnapshot = false`
+(DSL `ProxyView(..., ssrSnapshot = false)`): the SSR document then contains the
+proxy node as a placeholder and the live origin connection hydrates the
+subtree. This is an app/authoring choice (for example a non-SEO sponsored slot)
+and never client-controlled; the default remains `true`, so the normative
+complete-document behavior above is unchanged unless the app opts out.
+
 Order of operations at SSR:
 
 1. Mount the proxying app's own tree (yielding the proxy node ids).

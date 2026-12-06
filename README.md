@@ -313,6 +313,9 @@ conformance vectors, and the implementation notes — lives in [`spec/`](./spec/
 Deployment guidance — CSP, WebSocket origin checks, transport limits, and
 reverse-proxy hardening — lives in [docs/HARDENING.md](./docs/HARDENING.md).
 
+Load testing — a k6 journey over SSR plus live `/ws` deltas — lives in
+[loadtest/README.md](./loadtest/README.md).
+
 ## Status & license
 
 Proof of concept. See [CONTRIBUTING.md](./CONTRIBUTING.md),

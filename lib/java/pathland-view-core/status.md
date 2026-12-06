@@ -20,10 +20,11 @@ build) carries no JNA.
   (`dev.pathland.core.protocol`, `.transport`, `.text`, `.markdown`). The DSL
   still re-exports the same behaviour through `Text(...)` and the emitter.
 - **Signals** (`dev.pathland.view.core.signal`): `signal`/`state`/`computed`/
-  `effect`/`untracked`, synchronous glitch-free flush, equality suppression, error
-  caching/retry, circular-dependency detection, and a thread-safe global
-  `Scheduler`. `Signals.state` binds to the ambient session `PersistentState`
-  during a component render.
+  `effect`/`untracked`/`batch`, synchronous glitch-free flush, equality
+  suppression, error caching/retry, circular-dependency detection, and a
+  thread-safe global `Scheduler`. `batch` defers the flush to the outermost
+  boundary so a multi-signal update renders once. `Signals.state` binds to the
+  ambient session `PersistentState` during a component render.
 - **Topic subscriptions** (`dev.pathland.view.core.subscription`): a strongly
   typed `Topic<T, S>` and the DSL `topic(key, subject, initial)` (also
   `Signals.topic`). Scoped topics name an entity subject; `Topic.global(name)`
@@ -45,9 +46,11 @@ build) carries no JNA.
   covers fast back-and-forth and a range before the count). Both apply results
   on the session actor, refresh with a stale-result guard, and close with the
   session;
-  SSR starts in the loading state and does not run async work. `ForEach(source)`
-  renders loaded rows and placeholders; the lazy stack/grid call `prefetch` for
-  the initial and adaptive windows. The optional
+  SSR starts in the loading state and does not run async work. A page arrival
+  publishes total/loading/version inside `Signals.batch`, so a lazy list renders
+  once rather than once per signal. `ForEach(source)` renders loaded rows and
+  placeholders; the lazy stack/grid call `prefetch` for the initial and adaptive
+  windows. The optional
   `pathland-view-data-coroutines` module adds `fromSuspend` for both sources.
   Cursor/`hasMore` pages and topic invalidation are planned (ADR-0016 Phase 3–4).
 - **State** (`dev.pathland.view.core.state`): `PersistentState`, untyped
@@ -75,7 +78,7 @@ build) carries no JNA.
 - **Shared SPI/values** (`dev.pathland.view.core`): `View`, `ViewModifier`,
   `Configurable`, `ChildrenView`, `Modified`, `ViewBuilder`,
   `Environment*`, `Platform`, `Theme*`, `MediaController`, `WindowMetadata`,
-  `ProxyConfig`, `Color`, `Length`, shared enums, style protocols, and modifier
+  `ProxyConfig` (including the `ssrSnapshot` opt-out), `Color`, `Length`, shared enums, style protocols, and modifier
   wrappers. `Platform.COLOR_SCHEME` carries the host-owned
   `WritableSignal<ThemeMode>` (wrapped in `Platform.ColorSchemeControl`) so a
   view can request platform/light/dark; the host emits

@@ -306,4 +306,21 @@ class SignalsTest {
         outer.set(2);
         assertEquals(2, parentRuns.get(), "the outer read belongs to the parent");
     }
+
+    @Test
+    void batchFoldsMultipleWritesIntoOneEffectRun() {
+        WritableSignal<Integer> a = Signals.signal(0);
+        WritableSignal<Integer> b = Signals.signal(0);
+        List<Integer> seen = new ArrayList<>();
+        EffectRef effect = Signals.effect(() -> seen.add(a.get() + b.get()));
+        assertEquals(List.of(0), seen);
+
+        Signals.batch(() -> {
+            a.set(1);
+            b.set(2);
+        });
+
+        assertEquals(List.of(0, 3), seen, "one flush observes both final values");
+        effect.destroy();
+    }
 }

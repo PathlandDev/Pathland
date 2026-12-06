@@ -90,6 +90,9 @@ public final class PathlandSession {
     /** Where actor work runs (the registry's actor; inline for standalone/SSR sessions). */
     private final Executor scheduler;
 
+    /** Whether this session is a live connection (vs a one-shot SSR/standalone render). */
+    private final boolean live;
+
     /** This session's topic subscriptions (registered with the app's hub when live). */
     private final SessionSubscriptions subscriptions;
 
@@ -166,6 +169,7 @@ public final class PathlandSession {
         this.base = base;
         this.telemetry = telemetry == null ? PathlandTelemetry.NOOP : telemetry;
         this.mount = mount == null ? "/" : mount;
+        this.live = scheduler != null;
         this.scheduler = scheduler == null ? Runnable::run : scheduler;
         this.subscriptions = new SessionSubscriptions(hub, this::submit, this.telemetry, this.mount);
         this.state = new PersistentState(store, stateScope);
@@ -332,15 +336,27 @@ public final class PathlandSession {
      * origin's persisted state is per-window.
      */
     private void reconcileProxies() {
+        // SSR embeds only proxies that opted into a blocking origin snapshot. A
+        // proxy with ssrSnapshot=false is a live-only region: SSR leaves its
+        // placeholder and the live session hydrates it.
+        Map<Integer, ProxyConfig> wanted = proxyViews;
+        if (!live) {
+            wanted = new java.util.LinkedHashMap<>();
+            for (Map.Entry<Integer, ProxyConfig> entry : proxyViews.entrySet()) {
+                if (entry.getValue().ssrSnapshot()) {
+                    wanted.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
         if (proxyHost == null) {
-            if (proxyViews.isEmpty()) {
+            if (wanted.isEmpty()) {
                 return;
             }
             proxyHost = new ProxyHost(
                     batcher::append, stateScope, viewportWidth, viewportHeight, telemetry, mount,
                     proxyTransportFactory);
         }
-        proxyHost.reconcile(proxyViews);
+        proxyHost.reconcile(wanted);
     }
 
     /**

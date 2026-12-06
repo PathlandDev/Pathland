@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicInteger
 
 class PagedDataSourceTest {
 
@@ -161,6 +162,29 @@ class PagedDataSourceTest {
             page1.complete(Page(listOf("i2", "i3"), total = 10))
             assertNull(source.error.get())
             assertEquals("i2", source.row(2))
+            source.close()
+        }
+    }
+
+    @Test
+    fun aPageApplicationFlushesObserversOnce() {
+        withContext(TestContext()) {
+            val page = CompletableFuture<Page<String>>()
+            val source = PagedDataSource.ofAsync(2) { _, _ -> page }
+            val runs = AtomicInteger()
+            val effect = Signals.effect {
+                runs.incrementAndGet()
+                source.total.get()
+                source.loading.get()
+                source.version.get()
+            }
+            assertEquals(1, runs.get(), "the effect runs once on creation")
+
+            page.complete(Page(listOf("a", "b"), total = 2))
+
+            assertEquals(2, runs.get(),
+                "total + loading + version apply in one flush, not one render per signal")
+            effect.destroy()
             source.close()
         }
     }

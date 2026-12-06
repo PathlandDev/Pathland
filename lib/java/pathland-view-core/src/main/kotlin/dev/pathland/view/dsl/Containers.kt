@@ -447,10 +447,12 @@ fun ViewThatFits(vararg fits: FitCandidate): View = viewThatFits(arrayOf(*fits))
 /* ProxyView                                                                  */
 /* ------------------------------------------------------------------------- */
 
+@JvmOverloads
 fun ProxyView(
     endpoint: String,
     route: String = "/",
     credential: String? = null,
+    ssrSnapshot: Boolean = true,
 ): View = coreView(Components.PROXY_VIEW) { node, _ ->
-    node.proxyConfig = ProxyConfig(endpoint, route, credential)
+    node.proxyConfig = ProxyConfig(endpoint, route, credential, ssrSnapshot)
 }.registerChild()

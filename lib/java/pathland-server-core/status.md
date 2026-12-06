@@ -206,7 +206,10 @@ dependency — framework glue lives in the starters.
   Pure + unit-tested.
 - **`proxy.ProxyTransport`** + **`proxy.JdkWebSocketTransport`** — the outbound
   connection seam (default: the JDK `HttpClient` WebSocket client, no new
-  dependency) with a `Factory` so a starter can swap a native client.
+  dependency) with a `Factory` so a starter can swap a native client. The
+  default factory shares one `HttpClient` across all origin connections (one
+  selector-manager thread instead of one per proxy session), eliminating the
+  proxy-churn thread leak; `JdkWebSocketTransportTest` pins the sharing.
 - **`proxy.ProxySession`** — one origin connection: starts with a
   `META::PING` readiness probe, waits for the origin's transport-level
   `META::PONG`, then sends `META::ENVIRONMENT` + `META::RESYNC` (the probe
@@ -251,7 +254,9 @@ the same head. The origin's **global** token overrides (`SET_DESIGN_TOKEN`) are
 **dropped** (live + SSR): a proxied app renders under the **host's** theme, while
 its token *references* resolve against that theme (spec/PROXY.md §9). A proxy
 whose origin does not answer in time
-renders empty (a placeholder) and hydrates over the live connection. A client
+renders empty (a placeholder) and hydrates over the live connection. A proxy
+configured `ssrSnapshot = false` skips the SSR origin connection entirely
+(placeholder first paint, live hydration); the default remains `true`. A client
 `META::RESYNC` also replays A's tree **and** asks every origin for a fresh
 snapshot (`ProxyHost.resyncAll`).
 

@@ -1,0 +1,9 @@
+{
+  "name": "pathland-loadtest",
+  "private": true,
+  "type": "module",
+  "description": "k6 load test for Pathland SSR + WebSocket demos",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
