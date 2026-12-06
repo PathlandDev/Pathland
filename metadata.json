@@ -1,0 +1,54 @@
+{
+  "cli_version": "0.9.0",
+  "checkpoint_id": "01M95SHYR09HXNQTTAZBQCD6XR",
+  "strategy": "manual-commit",
+  "branch": "fix/lazy-memory-retention",
+  "checkpoints_count": 5,
+  "files_touched": [
+    ".gitignore",
+    "README.md",
+    "lib/java/pathland-server-core/src/main/java/dev/pathland/server/PathlandSession.java",
+    "lib/java/pathland-server-core/src/main/java/dev/pathland/server/proxy/JdkWebSocketTransport.java",
+    "lib/java/pathland-server-core/src/test/java/dev/pathland/server/proxy/JdkWebSocketTransportTest.java",
+    "lib/java/pathland-server-core/src/test/java/dev/pathland/server/proxy/ProxyIntegrationTest.java",
+    "lib/java/pathland-server-core/src/test/kotlin/dev/pathland/server/ServerFixtures.kt",
+    "lib/java/pathland-server-core/status.md",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/ProxyConfig.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Scheduler.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Signals.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/data/PagedDataSource.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/Containers.kt",
+    "lib/java/pathland-view-core/src/test/java/dev/pathland/view/core/signal/SignalsTest.java",
+    "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/data/PagedDataSourceTest.kt",
+    "lib/java/pathland-view-core/status.md",
+    "loadtest/README.md",
+    "loadtest/lib/config.js",
+    "loadtest/lib/metrics.js",
+    "loadtest/lib/plpl.js",
+    "loadtest/lib/ssr.js",
+    "loadtest/package.json",
+    "loadtest/pathland.js",
+    "loadtest/test/plpl.test.js",
+    "loadtest/test/runner.test.js",
+    "loadtest/test/ssr.test.js",
+    "scripts/loadtest.sh",
+    "spec/DSL.md",
+    "spec/PROXY.md"
+  ],
+  "sessions": [
+    {
+      "metadata": "/0/metadata.json",
+      "transcript": "/0/full.jsonl",
+      "compact_transcript": "/0/transcript.jsonl",
+      "content_hash": "/0/content_hash.txt",
+      "prompt": "/0/prompt.txt"
+    }
+  ],
+  "token_usage": {
+    "input_tokens": 395944,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 2761856,
+    "output_tokens": 9358,
+    "api_call_count": 26
+  }
+}

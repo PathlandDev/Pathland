@@ -1,0 +1,153 @@
+{
+  "cli_version": "0.9.0",
+  "checkpoint_id": "01M95SHYR09HXNQTTAZBQCD6XR",
+  "session_id": "ses_db478bd79ffe82GDX9qPH3n5au",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-06T13:44:08.66082Z",
+  "branch": "fix/lazy-memory-retention",
+  "checkpoints_count": 5,
+  "save_step_count": 5,
+  "files_touched": [
+    ".gitignore",
+    "README.md",
+    "lib/java/pathland-server-core/src/main/java/dev/pathland/server/PathlandSession.java",
+    "lib/java/pathland-server-core/src/main/java/dev/pathland/server/proxy/JdkWebSocketTransport.java",
+    "lib/java/pathland-server-core/src/test/java/dev/pathland/server/proxy/JdkWebSocketTransportTest.java",
+    "lib/java/pathland-server-core/src/test/java/dev/pathland/server/proxy/ProxyIntegrationTest.java",
+    "lib/java/pathland-server-core/src/test/kotlin/dev/pathland/server/ServerFixtures.kt",
+    "lib/java/pathland-server-core/status.md",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/ProxyConfig.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Scheduler.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Signals.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/data/PagedDataSource.kt",
+    "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/Containers.kt",
+    "lib/java/pathland-view-core/src/test/java/dev/pathland/view/core/signal/SignalsTest.java",
+    "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/data/PagedDataSourceTest.kt",
+    "lib/java/pathland-view-core/status.md",
+    "loadtest/README.md",
+    "loadtest/lib/config.js",
+    "loadtest/lib/metrics.js",
+    "loadtest/lib/plpl.js",
+    "loadtest/lib/ssr.js",
+    "loadtest/package.json",
+    "loadtest/pathland.js",
+    "loadtest/test/plpl.test.js",
+    "loadtest/test/runner.test.js",
+    "loadtest/test/ssr.test.js",
+    "scripts/loadtest.sh",
+    "spec/DSL.md",
+    "spec/PROXY.md"
+  ],
+  "agent": "OpenCode",
+  "model": "deepseek-v4.1-flash",
+  "turn_id": "2b7fab63af70",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 395944,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 2761856,
+    "output_tokens": 9358,
+    "api_call_count": 26
+  },
+  "session_metrics": {
+    "turn_count": 5
+  },
+  "initial_attribution": {
+    "calculated_at": "2026-12-06T13:44:08.58774Z",
+    "agent_lines": 0,
+    "agent_removed": 0,
+    "human_added": 0,
+    "human_modified": 0,
+    "human_removed": 45,
+    "total_committed": 0,
+    "total_lines_changed": 45,
+    "agent_percentage": 0,
+    "metric_version": 2
+  },
+  "prompt_attributions": [
+    {
+      "checkpoint_number": 1,
+      "user_lines_added": 1958,
+      "user_lines_removed": 45,
+      "agent_lines_added": 0,
+      "agent_lines_removed": 0,
+      "user_added_per_file": {
+        ".gitignore": 4,
+        "README.md": 3,
+        "lib/java/pathland-server-core/src/main/java/dev/pathland/server/PathlandSession.java": 18,
+        "lib/java/pathland-server-core/src/main/java/dev/pathland/server/proxy/JdkWebSocketTransport.java": 15,
+        "lib/java/pathland-server-core/src/test/java/dev/pathland/server/proxy/JdkWebSocketTransportTest.java": 29,
+        "lib/java/pathland-server-core/src/test/java/dev/pathland/server/proxy/ProxyIntegrationTest.java": 37,
+        "lib/java/pathland-server-core/src/test/kotlin/dev/pathland/server/ServerFixtures.kt": 3,
+        "lib/java/pathland-server-core/status.md": 7,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/ProxyConfig.kt": 27,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Scheduler.kt": 28,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Signals.kt": 11,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/data/PagedDataSource.kt": 29,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/Containers.kt": 3,
+        "lib/java/pathland-view-core/src/test/java/dev/pathland/view/core/signal/SignalsTest.java": 17,
+        "lib/java/pathland-view-core/src/test/kotlin/dev/pathland/view/data/PagedDataSourceTest.kt": 24,
+        "lib/java/pathland-view-core/status.md": 11,
+        "loadtest/README.md": 179,
+        "loadtest/lib/config.js": 199,
+        "loadtest/lib/metrics.js": 55,
+        "loadtest/lib/plpl.js": 305,
+        "loadtest/lib/ssr.js": 96,
+        "loadtest/package.json": 9,
+        "loadtest/pathland.js": 521,
+        "loadtest/test/plpl.test.js": 94,
+        "loadtest/test/runner.test.js": 85,
+        "loadtest/test/ssr.test.js": 30,
+        "scripts/loadtest.sh": 103,
+        "spec/DSL.md": 9,
+        "spec/PROXY.md": 7
+      },
+      "user_removed_per_file": {
+        "lib/java/pathland-server-core/src/main/java/dev/pathland/server/PathlandSession.java": 2,
+        "lib/java/pathland-server-core/src/main/java/dev/pathland/server/proxy/JdkWebSocketTransport.java": 1,
+        "lib/java/pathland-server-core/status.md": 2,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/ProxyConfig.kt": 4,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/core/signal/Scheduler.kt": 1,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/data/PagedDataSource.kt": 23,
+        "lib/java/pathland-view-core/src/main/kotlin/dev/pathland/view/dsl/Containers.kt": 1,
+        "lib/java/pathland-view-core/status.md": 8,
+        "spec/DSL.md": 3
+      }
+    },
+    {
+      "checkpoint_number": 2,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 0,
+      "agent_lines_removed": 0
+    },
+    {
+      "checkpoint_number": 3,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 1958,
+      "agent_lines_removed": 45
+    },
+    {
+      "checkpoint_number": 4,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 0,
+      "agent_lines_removed": 0
+    },
+    {
+      "checkpoint_number": 5,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 1958,
+      "agent_lines_removed": 45
+    },
+    {
+      "checkpoint_number": 6,
+      "user_lines_added": 0,
+      "user_lines_removed": 0,
+      "agent_lines_added": 1958,
+      "agent_lines_removed": 45
+    }
+  ]
+}
