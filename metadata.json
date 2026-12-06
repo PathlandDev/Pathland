@@ -3,7 +3,7 @@
   "checkpoint_id": "01M95SHYR09HXNQTTAZBQCD6XR",
   "strategy": "manual-commit",
   "branch": "fix/lazy-memory-retention",
-  "checkpoints_count": 5,
+  "checkpoints_count": 36,
   "files_touched": [
     ".gitignore",
     "README.md",
@@ -42,13 +42,20 @@
       "compact_transcript": "/0/transcript.jsonl",
       "content_hash": "/0/content_hash.txt",
       "prompt": "/0/prompt.txt"
+    },
+    {
+      "metadata": "/1/metadata.json",
+      "transcript": "/1/full.jsonl",
+      "compact_transcript": "/1/transcript.jsonl",
+      "content_hash": "/1/content_hash.txt",
+      "prompt": "/1/prompt.txt"
     }
   ],
   "token_usage": {
-    "input_tokens": 395944,
+    "input_tokens": 2172948,
     "cache_creation_tokens": 0,
-    "cache_read_tokens": 2761856,
-    "output_tokens": 9358,
-    "api_call_count": 26
+    "cache_read_tokens": 59830144,
+    "output_tokens": 92412,
+    "api_call_count": 231
   }
 }
